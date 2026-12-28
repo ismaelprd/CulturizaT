@@ -23,7 +23,7 @@ INDEX_FILE = os.path.join(BASE_DIR, "index.html")
 
 MODELO_DEFECTO = "gemini-flash-lite-latest"
 WIKI_HEADERS = {
-    "User-Agent": "CulturizaTApp/2.6 (https://culturizat.local; contacto@culturizat.local)"
+    "User-Agent": "CulturizaTApp/2.7 (https://culturizat.local; contacto@culturizat.local)"
 }
 
 
@@ -171,14 +171,16 @@ app = FastAPI(title="CulturizaT Boss Edition", lifespan=lifespan)
 # --- MODELOS PYDANTIC ---
 class PreguntaCultura(BaseModel):
     categoria: str = Field(description="Categoría concreta de la pregunta")
-    pregunta: str = Field(description="Enunciado claro de la pregunta de cultura general")
-    opciones: list[str] = Field(description="Exactamente 4 opciones de respuesta posibles")
+    pregunta: str = Field(description="Enunciado claro y directo de cultura general")
+    opciones: list[str] = Field(
+        description="Exactamente 4 opciones cortas y claras (máximo 1 a 5 palabras cada una, nunca párrafos)"
+    )
     indice_correcto: int = Field(description="Índice de la opción correcta (0, 1, 2 o 3)")
     explicacion: str = Field(
-        description="Explicación didáctica y amena de 3 a 5 líneas sobre por qué esa es la respuesta correcta"
+        description="Explicación clara y memorable de 2 a 4 líneas para que el dato se quede grabado"
     )
     dato_curioso: str = Field(
-        description="Un dato curioso breve relacionado con el tema para redondear el aprendizaje"
+        description="Un dato curioso muy breve y fácil de recordar relacionado con la respuesta"
     )
     termino_wikipedia: str = Field(
         description="Título exacto de un artículo de Wikipedia en español cuya imagen principal ilustre bien la respuesta"
@@ -503,59 +505,73 @@ def generar_pregunta(req: SolicitudPregunta):
     dificultad_real = "JEFE FINAL" if req.es_boss else req.dificultad
 
     filtro_cat = (
-        "elige una categoría variada entre Historia, Ciencia, Arte, Geografía, Literatura o Mitología"
+        "elige una categoría variada entre Historia, Ciencia, Arte, Geografía, Literatura, Cine/Música o Cultura cotidiana"
         if req.categoria == "Todas (Mix)"
         else f"la categoría debe ser obligatoriamente '{req.categoria}'"
     )
 
     if req.es_boss:
-        contexto_boss = f"""
-        ¡ESTA PREGUNTA ES PARA UN COMBATE DE JEFE FINAL CONTRA {req.boss_nombre.upper()}!
-        El tono debe ser épico y desafiante, preferiblemente con ciencia, física, historia o grandes enigmas.
-        Nivel: Muy exigente y de cultura general rigurosa (Difícil/Experto).
+        guia_dificultad = f"""
+        ¡COMBATE DE JEFE FINAL CONTRA {req.boss_nombre.upper()}!
+        El jugador solo tiene 10 segundos para leer y contestar.
+        Nivel: Cultura general media-alta (desafiante pero justa, que se pueda responder en 10 segundos).
+        Prioriza ciencia, física, inventos, historia o curiosidades famosas muy memorables.
+        """
+    elif req.dificultad == "Fácil":
+        guia_dificultad = """
+        Nivel FÁCIL (de verdad): cultura general básica y muy conocida que casi cualquier adulto con interés cultural puede deducir o recordar.
+        Cero tecnicismos oscuros, cero fechas exactas raras y cero nombres ultra específicos.
+        """
+    elif req.dificultad == "Media":
+        guia_dificultad = """
+        Nivel MEDIA: cultura general accesible pero con un pequeño giro o dato menos obvio.
+        Que haga pensar un segundo y te deje con ganas de aprender la explicación.
         """
     else:
-        contexto_boss = f"Nivel de dificultad: {req.dificultad}."
+        guia_dificultad = """
+        Nivel DIFÍCIL: cultura general exigente pero SIEMPRE interesante y memorable (nunca un dato absurdo o de enciclopedia oscura).
+        """
 
     formatos_camino = [
-        "pregunta de causa-efecto (qué desencadenó un hecho o descubrimiento)",
-        "pregunta de intruso/excepción (cuál de estas opciones NO encaja y por qué)",
-        "adivinanza o pistas progresivas sobre un personaje, obra o fenómeno",
-        "comparación entre dos conceptos, épocas o teorías parecidas",
-        "contexto cotidiano o cultural (qué cambió en la vida de la gente)",
-        "error histórico o mito popular (qué es falso sobre un tema conocido)",
+        "pregunta directa y clara sobre un dato famoso e interesante",
+        "intruso/excepción (cuál de estas 4 cosas NO encaja en el grupo)",
+        "adivinanza breve con 2 pistas fáciles sobre un personaje, planeta, obra o invento",
+        "causa o invento cotidiano (qué invento o descubrimiento cambió nuestra vida diaria)",
+        "mito o creencia popular (cuál de estas afirmaciones famosas es la verdadera/falsa)",
+        "comparación sencilla (cuál es más grande, más antiguo o más rápido)",
     ]
     formatos_boss = [
-        "paradoja o experimento mental de física/ciencia explicado de forma jugable",
-        "giro inesperado en la historia de la ciencia o del arte",
-        "conexión oculta entre dos descubrimientos o civilizaciones",
-        "trampa conceptual típica en la que cae casi todo el mundo",
+        "curiosidad rápida de ciencia o espacio relacionada con grandes genios",
+        "trampa de cultura general muy famosa en la que mucha gente cae",
+        "pregunta relámpago de historia o descubrimientos que cambiaron el mundo",
+        "concepto famoso de física, biología o astronomía preguntado de forma sencilla",
     ]
 
     formato_elegido = random.choice(formatos_boss if req.es_boss else formatos_camino)
     semilla_enfoque = random.choice([
-        "medicina y biología",
-        "astronomía y espacio",
-        "matemáticas y lógica",
-        "lenguas y escritura",
-        "economía y comercio",
-        "música y artes escénicas",
-        "tecnología e inventos",
-        "derecho, política y sociedad",
+        "cuerpo humano y salud",
+        "planetas, estrellas y espacio",
+        "inventos que usamos cada día",
+        "historia moderna y curiosidades",
+        "geografía curiosa y récords del mundo",
+        "música, cine y literatura famosa",
+        "animales y naturaleza sorprendente",
+        "origen de palabras y costumbres",
     ])
 
     prompt = f"""
-    Eres el motor del videojuego educativo 'CulturizaT'. Genera una pregunta tipo test de cultura general en español.
-    {contexto_boss}
-    Requisitos:
+    Eres el motor del videojuego educativo 'CulturizaT'. Tu objetivo es que el jugador SE DIVIERTA y APRENDA cosas útiles y memorables que se le queden en la cabeza.
+    {guia_dificultad}
+    Requisitos obligatorios:
     - {filtro_cat}.
-    - Nivel de dificultad: {dificultad_real}.
-    - Formato OBLIGATORIO de esta pregunta: {formato_elegido}.
-    - Guiño temático secundario (si encaja con la categoría): {semilla_enfoque}.
+    - Formato de esta pregunta: {formato_elegido}.
+    - Enfoque temático sugerido: {semilla_enfoque}.
+    - OPCIONES CORTAS: cada una de las 4 opciones debe tener entre 1 y 5 palabras máximo (nada de frases largas ni explicaciones dentro de las opciones).
     - PROHIBIDO usar plantillas repetitivas tipo "¿Qué civilización construyó...?", "¿Quién pintó...?" o "¿En qué país está...?".
     - Exactamente 4 opciones plausibles y solo 1 correcta.
     - No repitas ni te parezcas a estos temas ya vistos: {evitar}.
-    - En 'explicacion', redacta 3 a 5 líneas didácticas, amenas y con rigor.
+    - En 'explicacion', escribe 2 a 4 líneas claras y con un enfoque "ahora ya no se me olvida".
+    - En 'dato_curioso', añade un dato breve que dé ganas de contárselo a un amigo.
     - En 'termino_wikipedia', pon el título exacto de un artículo de Wikipedia en español que ilustre la respuesta.
     """
 
@@ -567,7 +583,7 @@ def generar_pregunta(req: SolicitudPregunta):
             config=types.GenerateContentConfig(
                 response_mime_type="application/json",
                 response_schema=PreguntaCultura,
-                temperature=1.05,
+                temperature=0.95,
             ),
         )
         pregunta = PreguntaCultura.model_validate_json(response.text)
