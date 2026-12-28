@@ -1,5 +1,6 @@
 import json
 import os
+import random
 import socket
 import sqlite3
 import time
@@ -22,7 +23,7 @@ INDEX_FILE = os.path.join(BASE_DIR, "index.html")
 
 MODELO_DEFECTO = "gemini-flash-lite-latest"
 WIKI_HEADERS = {
-    "User-Agent": "CulturizaTApp/2.5 (https://culturizat.local; contacto@culturizat.local)"
+    "User-Agent": "CulturizaTApp/2.6 (https://culturizat.local; contacto@culturizat.local)"
 }
 
 
@@ -499,6 +500,8 @@ def generar_pregunta(req: SolicitudPregunta):
     recientes = [r["termino_wikipedia"] for r in recientes_rows if r.get("termino_wikipedia")]
     evitar = ", ".join(recientes) if recientes else "ninguno todavía"
 
+    dificultad_real = "JEFE FINAL" if req.es_boss else req.dificultad
+
     filtro_cat = (
         "elige una categoría variada entre Historia, Ciencia, Arte, Geografía, Literatura o Mitología"
         if req.categoria == "Todas (Mix)"
@@ -514,11 +517,42 @@ def generar_pregunta(req: SolicitudPregunta):
     else:
         contexto_boss = f"Nivel de dificultad: {req.dificultad}."
 
+    formatos_camino = [
+        "pregunta de causa-efecto (qué desencadenó un hecho o descubrimiento)",
+        "pregunta de intruso/excepción (cuál de estas opciones NO encaja y por qué)",
+        "adivinanza o pistas progresivas sobre un personaje, obra o fenómeno",
+        "comparación entre dos conceptos, épocas o teorías parecidas",
+        "contexto cotidiano o cultural (qué cambió en la vida de la gente)",
+        "error histórico o mito popular (qué es falso sobre un tema conocido)",
+    ]
+    formatos_boss = [
+        "paradoja o experimento mental de física/ciencia explicado de forma jugable",
+        "giro inesperado en la historia de la ciencia o del arte",
+        "conexión oculta entre dos descubrimientos o civilizaciones",
+        "trampa conceptual típica en la que cae casi todo el mundo",
+    ]
+
+    formato_elegido = random.choice(formatos_boss if req.es_boss else formatos_camino)
+    semilla_enfoque = random.choice([
+        "medicina y biología",
+        "astronomía y espacio",
+        "matemáticas y lógica",
+        "lenguas y escritura",
+        "economía y comercio",
+        "música y artes escénicas",
+        "tecnología e inventos",
+        "derecho, política y sociedad",
+    ])
+
     prompt = f"""
     Eres el motor del videojuego educativo 'CulturizaT'. Genera una pregunta tipo test de cultura general en español.
     {contexto_boss}
     Requisitos:
     - {filtro_cat}.
+    - Nivel de dificultad: {dificultad_real}.
+    - Formato OBLIGATORIO de esta pregunta: {formato_elegido}.
+    - Guiño temático secundario (si encaja con la categoría): {semilla_enfoque}.
+    - PROHIBIDO usar plantillas repetitivas tipo "¿Qué civilización construyó...?", "¿Quién pintó...?" o "¿En qué país está...?".
     - Exactamente 4 opciones plausibles y solo 1 correcta.
     - No repitas ni te parezcas a estos temas ya vistos: {evitar}.
     - En 'explicacion', redacta 3 a 5 líneas didácticas, amenas y con rigor.
@@ -533,7 +567,7 @@ def generar_pregunta(req: SolicitudPregunta):
             config=types.GenerateContentConfig(
                 response_mime_type="application/json",
                 response_schema=PreguntaCultura,
-                temperature=0.9,
+                temperature=1.05,
             ),
         )
         pregunta = PreguntaCultura.model_validate_json(response.text)
@@ -545,7 +579,7 @@ def generar_pregunta(req: SolicitudPregunta):
 
     return {
         "categoria": pregunta.categoria,
-        "dificultad": "JEFE FINAL" if req.es_boss else req.dificultad,
+        "dificultad": dificultad_real,
         "pregunta": pregunta.pregunta,
         "opciones": pregunta.opciones[:4],
         "indice_correcto": pregunta.indice_correcto,
