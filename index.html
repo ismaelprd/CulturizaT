@@ -9,11 +9,11 @@
   <meta name="apple-mobile-web-app-title" content="CulturizaT" />
   <link rel="apple-touch-icon" href="/api/logo" />
   <link rel="manifest" href="/manifest.json" />
-  <title>CulturizaT</title>
+  <title>CulturizaT — Einstein Diabólico</title>
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
 
   <script>
@@ -29,6 +29,7 @@
             goldbrand: '#DDA032',
             ink: '#243442',
             muted: '#5D6D7E',
+            bossred: '#B82323',
           },
           fontFamily: {
             display: ['Fraunces', 'Georgia', 'serif'],
@@ -42,7 +43,7 @@
   <style>
     * { -webkit-tap-highlight-color: transparent; }
     body {
-      background: #EFE8DC;
+      background: #181512;
       font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
       color: #243442;
       overscroll-behavior-y: none;
@@ -56,76 +57,132 @@
     }
     @keyframes shake {
       0%, 100% { transform: translateX(0); }
-      20% { transform: translateX(-6px); }
-      40% { transform: translateX(6px); }
-      60% { transform: translateX(-4px); }
-      80% { transform: translateX(4px); }
+      15% { transform: translateX(-8px); }
+      30% { transform: translateX(8px); }
+      45% { transform: translateX(-6px); }
+      60% { transform: translateX(6px); }
+      75% { transform: translateX(-4px); }
+      90% { transform: translateX(4px); }
     }
-    @keyframes pop {
-      0% { transform: scale(0.96); }
-      50% { transform: scale(1.02); }
+    @keyframes pulseRed {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(184, 35, 35, 0.45); }
+      50% { box-shadow: 0 0 22px 6px rgba(184, 35, 35, 0.8); }
+    }
+    @keyframes panicBorder {
+      0%, 100% { border-color: #B82323; background-color: #FFF5F5; }
+      50% { border-color: #FF0000; background-color: #FFE0E0; }
+    }
+    @keyframes scalePop {
+      0% { transform: scale(0.95); }
+      50% { transform: scale(1.04); }
       100% { transform: scale(1); }
     }
-    .anim-enter { animation: fadeSlideUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
-    .anim-shake { animation: shake 0.36s ease-in-out; }
-    .anim-pop { animation: pop 0.28s ease-out; }
+    .anim-enter { animation: fadeSlideUp 0.3s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    .anim-shake { animation: shake 0.4s ease-in-out; }
+    .anim-pop { animation: scalePop 0.3s ease-out; }
+    .pulse-boss-red { animation: pulseRed 1.5s infinite; }
+    .anim-panic { animation: panicBorder 0.5s infinite; }
 
     .safe-bottom { padding-bottom: max(0.5rem, env(safe-area-inset-bottom)); }
   </style>
 </head>
 <body class="min-h-screen flex justify-center">
 
-  <!-- Confeti ligero -->
   <canvas id="confetti-canvas" class="fixed inset-0 pointer-events-none z-50"></canvas>
-
-  <!-- Toast flotante -->
   <div id="toast" class="fixed top-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full bg-ink text-white text-xs font-semibold shadow-lg opacity-0 pointer-events-none transition-all duration-300"></div>
 
   <!-- Contenedor móvil -->
   <div class="w-full max-w-md min-h-screen bg-cream flex flex-col shadow-2xl relative sm:my-4 sm:min-h-[840px] sm:rounded-[32px] sm:overflow-hidden sm:border sm:border-warmborder">
 
     <!-- CABECERA -->
-    <header class="sticky top-0 z-20 bg-white/90 backdrop-blur-md border-b border-warmborder px-4 pt-3 pb-2.5">
-      <div class="flex justify-center items-center min-h-[62px]">
+    <header class="sticky top-0 z-20 bg-white/95 backdrop-blur-md border-b border-warmborder px-4 pt-3 pb-2.5">
+      <div class="flex justify-center items-center min-h-[56px]">
         <img
           id="app-logo"
           src="/api/logo"
           alt="CulturizaT"
-          class="h-16 object-contain transition-transform active:scale-95"
+          class="h-14 object-contain transition-transform active:scale-95"
           onerror="this.classList.add('hidden'); document.getElementById('logo-fallback').classList.remove('hidden');"
         />
         <div id="logo-fallback" class="hidden text-center">
-          <h1 class="font-display text-3xl font-bold text-terracotta tracking-tight">CulturizaT</h1>
+          <h1 class="font-display text-2xl font-bold text-terracotta tracking-tight">CulturizaT</h1>
         </div>
       </div>
 
-      <div class="flex justify-center gap-2 mt-2">
-        <span class="px-3 py-1 rounded-full bg-[#E5F2F4] text-tealbrand text-xs font-bold" id="stat-aciertos">✓ 0/0</span>
-        <span class="px-3 py-1 rounded-full bg-[#FAECE5] text-terracotta text-xs font-bold" id="stat-racha">🔥 Racha 0</span>
-        <span class="px-3 py-1 rounded-full bg-sand text-ink text-xs font-bold" id="stat-bib">📚 0</span>
+      <div class="flex justify-center gap-2 mt-1.5">
+        <span class="px-2.5 py-1 rounded-full bg-[#FAECE5] text-terracotta text-xs font-bold" id="stat-paso">Pasos: 0/10 🗺️</span>
+        <span class="px-2.5 py-1 rounded-full bg-[#FDF3DC] text-[#9A650B] border border-goldbrand/40 text-xs font-extrabold" id="stat-record">🏆 Récord: 0</span>
+        <span class="px-2.5 py-1 rounded-full bg-[#E5F2F4] text-tealbrand text-xs font-bold" id="stat-jefes">💀 Jefes: 0</span>
       </div>
     </header>
 
     <!-- CUERPO PRINCIPAL -->
-    <main class="flex-1 overflow-y-auto px-4 pt-4 pb-24">
+    <main class="flex-1 overflow-y-auto px-4 pt-3 pb-24">
 
       <!-- PESTAÑA: JUGAR -->
       <section id="tab-jugar" class="space-y-3.5">
-        <!-- Categorías horizontales -->
-        <div id="chips-categorias" class="flex gap-2 overflow-x-auto no-scrollbar pb-1 -mx-1 px-1"></div>
 
-        <!-- Selector de dificultad -->
-        <div class="grid grid-cols-3 gap-1.5 bg-sand p-1 rounded-2xl border border-warmborder/70" id="selector-dificultad"></div>
+        <!-- MAPA DEL CAMINO (10 pasos + Jefe) -->
+        <div id="mapa-camino" class="bg-white border border-warmborder rounded-2xl p-3.5 shadow-sm space-y-2">
+          <div class="flex justify-between items-center text-xs">
+            <span class="font-bold text-ink">Camino hacia Einstein Diabólico</span>
+            <span class="font-semibold text-terracotta" id="mapa-progreso-txt">Paso 0/10</span>
+          </div>
+          <div class="flex justify-between items-center gap-1 bg-sand p-1.5 rounded-xl overflow-x-auto no-scrollbar">
+            <div id="nodos-container" class="flex justify-between w-full min-w-[340px]"></div>
+          </div>
+          <div class="flex justify-between text-[10px] text-muted font-bold px-1">
+            <span>Fácil (1-3)</span>
+            <span>Media (4-7)</span>
+            <span>Difícil (8-10)</span>
+            <span class="text-bossred">💥 JEFE</span>
+          </div>
+        </div>
 
-        <!-- Zona de error -->
+        <!-- ZONA ALERTA JEFE FINAL -->
+        <div id="alerta-boss" class="hidden bg-red-950 border-2 border-bossred text-white rounded-3xl p-4 space-y-3.5 pulse-boss-red anim-enter">
+          <div class="flex items-center gap-3">
+            <span class="text-3xl animate-bounce">💀</span>
+            <div>
+              <p class="text-[10px] uppercase tracking-widest text-[#FF4D4D] font-extrabold">¡ALERTA DE COMBATE!</p>
+              <h3 class="font-display text-xl font-bold text-white leading-tight">Batalla Final: Einstein Diabólico</h3>
+            </div>
+          </div>
+          <img
+            src="/api/boss/einstein"
+            alt="Einstein Diabólico"
+            class="w-full h-56 object-cover object-top rounded-xl border border-bossred/60"
+            onerror="this.style.display='none'"
+          />
+          <div class="flex justify-between items-center bg-black/40 px-3 py-2 rounded-xl">
+            <span class="text-xs font-bold text-white/80">Vida de Einstein:</span>
+            <div id="boss-vidas" class="flex gap-1 text-lg">❤️❤️❤️</div>
+          </div>
+          <p class="text-xs text-red-200 leading-relaxed italic text-center">
+            "¡Insignificante humano! He deformado el continuo espacio-tiempo. Tienes 10 SEGUNDOS por pregunta para responder... ¡o volverás al principio!"
+          </p>
+          <button onclick="comenzarCombateBoss()" class="w-full py-3 bg-bossred hover:bg-red-700 text-white font-extrabold text-sm rounded-xl shadow-lg active:scale-95 transition">
+            ⚡ ENTRAR EN COMBATE ⚡
+          </button>
+        </div>
+
+        <!-- BARRA DE TIEMPO (Solo en Batalla Final) -->
+        <div id="boss-timer-wrapper" class="hidden bg-white border-2 border-bossred rounded-2xl p-3 shadow-sm space-y-2 anim-enter">
+          <div class="flex justify-between items-center text-xs">
+            <span class="font-bold text-bossred animate-pulse" id="timer-label">⏰ ¡TIEMPO LÍMITE: 10 SEGUNDOS!</span>
+            <span id="timer-segundos" class="font-extrabold text-sm text-bossred">10.0s</span>
+          </div>
+          <div class="w-full bg-sand h-3 rounded-full overflow-hidden">
+            <div id="timer-bar" class="bg-bossred h-full transition-all duration-100 ease-linear w-full"></div>
+          </div>
+        </div>
+
+        <!-- Caja de error -->
         <div id="box-error" class="hidden bg-[#FDECEC] border border-[#C94A38] text-[#962D1F] rounded-2xl p-3.5 text-sm anim-enter"></div>
 
         <!-- Skeleton de carga -->
         <div id="box-cargando" class="hidden bg-white border border-warmborder rounded-3xl p-5 shadow-sm space-y-4">
-          <div class="flex justify-between items-center">
-            <div class="h-5 w-24 bg-sand rounded-full animate-pulse"></div>
-            <div class="h-4 w-16 bg-sand rounded-full animate-pulse"></div>
-          </div>
+          <div class="h-5 w-24 bg-sand rounded-full animate-pulse"></div>
           <div class="space-y-2">
             <div class="h-5 w-full bg-sand rounded-lg animate-pulse"></div>
             <div class="h-5 w-4/5 bg-sand rounded-lg animate-pulse"></div>
@@ -136,130 +193,96 @@
             <div class="h-12 w-full bg-sand/70 rounded-2xl animate-pulse"></div>
             <div class="h-12 w-full bg-sand/70 rounded-2xl animate-pulse"></div>
           </div>
-          <p class="text-center text-xs text-muted pt-1">Consultando a Gemini y buscando imagen...</p>
         </div>
 
-        <!-- Tarjeta de bienvenida -->
+        <!-- Pantalla de inicio / bienvenida -->
         <div id="box-inicio" class="bg-white border border-warmborder rounded-3xl p-6 text-center shadow-sm space-y-4 anim-enter">
-          <div class="w-14 h-14 mx-auto rounded-2xl bg-sand flex items-center justify-center text-3xl">🌍</div>
+          <div class="w-14 h-14 mx-auto rounded-2xl bg-[#FAECE5] flex items-center justify-center text-3xl">🎮</div>
           <div class="space-y-1.5">
-            <h2 class="font-display text-xl font-bold text-ink">Pon a prueba tu cultura general</h2>
+            <h2 class="font-display text-xl font-bold text-ink">Aventura CulturizaT</h2>
             <p class="text-xs text-muted leading-relaxed">
-              Elige una temática y dificultad arriba. Cada pregunta que respondas se guardará con su explicación e imagen en tu Biblioteca.
+              Supera 10 preguntas (3 fáciles → 4 medias → 3 difíciles) para llegar al laboratorio secreto y enfrentarte al <strong>Einstein Diabólico</strong>.
             </p>
+            <p class="text-xs text-bossred font-bold">⚠️ Un solo fallo en el camino o contra el jefe y vuelves al paso 1.</p>
           </div>
-          <button
-            onclick="cargarNuevaPregunta()"
-            class="w-full py-3.5 px-5 rounded-2xl bg-terracotta text-white font-bold text-sm shadow-md shadow-terracotta/25 active:scale-[0.98] transition"
-          >
-            Empezar partida
+          <button onclick="cargarNuevaPregunta()" class="w-full py-3.5 px-5 rounded-2xl bg-terracotta text-white font-bold text-sm shadow-md active:scale-[0.98] transition">
+            🚀 Iniciar Aventura (Paso 1/10)
           </button>
         </div>
 
         <!-- Tarjeta de pregunta activa -->
         <div id="box-pregunta" class="hidden space-y-3.5"></div>
 
-        <!-- Tarjeta de explicación -->
+        <!-- Tarjeta de explicación / Game Over / Victoria -->
         <div id="box-feedback" class="hidden space-y-3"></div>
       </section>
 
       <!-- PESTAÑA: BIBLIOTECA -->
       <section id="tab-biblioteca" class="hidden space-y-3.5">
         <div id="bib-vista-lista" class="space-y-3">
-          <div class="flex items-center justify-between">
-            <h2 class="font-display text-xl font-bold text-ink">Mi Biblioteca</h2>
-            <span id="bib-contador" class="text-xs text-muted font-medium"></span>
-          </div>
+          <h2 class="font-display text-xl font-bold text-ink">Historial de Partidas</h2>
 
-          <!-- Buscador -->
           <div class="relative">
             <input
               id="input-busqueda"
               type="text"
-              placeholder="Buscar por tema, obra, personaje..."
+              placeholder="Buscar pregunta o tema..."
               oninput="renderBiblioteca()"
               class="w-full pl-9 pr-4 py-2.5 rounded-2xl bg-white border border-warmborder text-sm focus:outline-none focus:border-tealbrand transition"
             />
             <span class="absolute left-3 top-1/2 -translate-y-1/2 text-muted text-sm">🔍</span>
           </div>
 
-          <!-- Filtros -->
           <div class="flex gap-2" id="filtros-bib"></div>
-
-          <!-- Lista de fichas -->
           <div id="lista-fichas" class="space-y-2.5"></div>
         </div>
-
-        <!-- Vista detalle de ficha -->
         <div id="bib-vista-detalle" class="hidden"></div>
       </section>
 
       <!-- PESTAÑA: AJUSTES -->
       <section id="tab-ajustes" class="hidden space-y-4">
         <h2 class="font-display text-xl font-bold text-ink">Ajustes</h2>
-
         <div class="bg-white border border-warmborder rounded-3xl p-5 shadow-sm space-y-4">
+          <div id="badge-apikey-estado" class="rounded-2xl p-3 text-xs font-semibold"></div>
           <div>
-            <label class="block text-xs font-bold text-ink mb-1.5">Gemini API Key</label>
-            <div class="relative">
-              <input
-                id="input-apikey"
-                type="password"
-                placeholder="Pega tu clave de Google AI Studio"
-                class="w-full px-3.5 py-2.5 pr-16 rounded-2xl bg-cream border border-warmborder text-sm focus:outline-none focus:border-tealbrand"
-              />
-              <button
-                type="button"
-                onclick="toggleApiKeyVisibilidad()"
-                id="btn-ver-key"
-                class="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-tealbrand px-2 py-1"
-              >
-                Ver
-              </button>
-            </div>
-            <p id="hint-apikey" class="text-[11px] text-muted mt-1.5"></p>
+            <label class="block text-xs font-bold text-ink mb-1.5">Cambiar Gemini API Key (opcional)</label>
+            <input
+              id="input-apikey"
+              type="password"
+              placeholder="Pega tu clave solo para sobreescribirla"
+              class="w-full px-3.5 py-2.5 rounded-2xl bg-cream border border-warmborder text-sm"
+            />
+            <button
+              type="button"
+              id="btn-usar-env"
+              onclick="usarClaveServidor()"
+              class="hidden mt-2 text-xs font-bold text-tealbrand underline"
+            >
+              Volver a usar la variable de entorno de Render
+            </button>
           </div>
-
           <div>
             <label class="block text-xs font-bold text-ink mb-1.5">Modelo de Gemini</label>
-            <input
-              id="input-modelo"
-              type="text"
-              value="gemini-flash-lite-latest"
-              class="w-full px-3.5 py-2.5 rounded-2xl bg-cream border border-warmborder text-sm focus:outline-none focus:border-tealbrand"
-            />
+            <input id="input-modelo" type="text" value="gemini-flash-lite-latest" class="w-full px-3.5 py-2.5 rounded-2xl bg-cream border border-warmborder text-sm" />
           </div>
-
-          <label class="flex items-center justify-between gap-3 py-1 cursor-pointer">
-            <div>
-              <p class="text-sm font-semibold text-ink">Modo sin spoilers</p>
-              <p class="text-[11px] text-muted">Ocultar la imagen hasta que respondas</p>
-            </div>
-            <input id="check-spoilers" type="checkbox" checked class="w-5 h-5 accent-tealbrand rounded" />
-          </label>
-
-          <button
-            onclick="guardarAjustes()"
-            class="w-full py-3 rounded-2xl bg-terracotta text-white font-bold text-sm shadow-md shadow-terracotta/25 active:scale-[0.98] transition"
-          >
+          <button onclick="guardarAjustes()" class="w-full py-3 rounded-2xl bg-terracotta text-white font-bold text-sm shadow-md active:scale-95 transition">
             Guardar ajustes
           </button>
         </div>
-
-        <div class="bg-white border border-warmborder rounded-3xl p-4 text-xs text-muted space-y-1.5">
-          <p class="font-bold text-ink">Estado local</p>
-          <p id="info-logo">Comprobando logo...</p>
-          <p>Las fichas y fotos se guardan en tu carpeta del proyecto.</p>
+        <div class="bg-white border border-warmborder rounded-3xl p-4 text-xs text-muted space-y-1">
+          <p class="font-bold text-ink">Estado del servidor</p>
+          <p id="info-logo">Comprobando archivos...</p>
+          <p id="info-db"></p>
         </div>
       </section>
 
     </main>
 
-    <!-- BARRA DE NAVEGACIÓN INFERIOR -->
+    <!-- BARRA DE NAVEGACIÓN -->
     <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md z-30 bg-white/95 backdrop-blur-md border-t border-warmborder px-3 pt-2 safe-bottom sm:absolute">
       <div class="grid grid-cols-3 gap-1.5">
         <button onclick="cambiarTab('jugar')" id="nav-jugar" class="flex flex-col items-center py-1.5 rounded-2xl transition">
-          <span class="text-xl leading-none">🎯</span>
+          <span class="text-xl leading-none">🎮</span>
           <span class="text-[11px] font-bold mt-1">Jugar</span>
         </button>
         <button onclick="cambiarTab('biblioteca')" id="nav-biblioteca" class="flex flex-col items-center py-1.5 rounded-2xl transition">
@@ -276,32 +299,25 @@
   </div>
 
   <script>
-    const CATEGORIAS = ['Todas (Mix)', 'Historia', 'Ciencia', 'Arte', 'Geografía', 'Literatura', 'Mitología'];
-    const DIFICULTADES = ['Fácil', 'Media', 'Difícil'];
-
     const state = {
       tab: 'jugar',
-      categoria: 'Todas (Mix)',
-      dificultad: 'Media',
-      sinSpoilers: true,
-      hasApiKey: false,
+      pasoActual: 0,
+      modoBoss: false,
+      bossHp: 3,
+      bossNombre: 'Einstein Diabólico',
       cargando: false,
       respondida: false,
       indiceElegido: null,
       preguntaActual: null,
       biblioteca: [],
       filtroBib: 'todas',
-      stats: { total: 0, aciertos: 0, racha: 0 },
+      stats: { total: 0, aciertos: 0, mejor_record: 0, bosses_derrotados: 0 },
+      timerInterval: null,
+      tiempoRestante: 10,
     };
 
-    // --- UTILIDADES ---
     function escapeHtml(str) {
-      return String(str ?? '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
+      return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     }
 
     function mostrarToast(msg) {
@@ -316,50 +332,23 @@
       }, 2400);
     }
 
-    function obtenerSrcImagen(obj) {
-      if (obj.imagen_archivo) return `/api/imagenes/${encodeURIComponent(obj.imagen_archivo)}`;
-      if (obj.imagen_url) return obj.imagen_url;
-      return null;
-    }
-
-    function bloqueImagenHtml(obj, altoClass = 'max-h-52') {
-      const src = obtenerSrcImagen(obj);
-      if (!src) return '';
-      const fallbackAttr = obj.imagen_url && obj.imagen_archivo
-        ? `onerror="this.onerror=null; this.src='${escapeHtml(obj.imagen_url)}';"`
-        : `onerror="this.closest('.img-wrap').remove();"`;
-      return `
-        <div class="img-wrap bg-sand/80 rounded-2xl p-2.5 text-center space-y-1.5">
-          <img
-            src="${escapeHtml(src)}"
-            referrerpolicy="no-referrer"
-            ${fallbackAttr}
-            alt="${escapeHtml(obj.imagen_titulo || 'Imagen ilustrativa')}"
-            class="${altoClass} w-full object-contain rounded-xl mx-auto"
-          />
-          <p class="text-[11px] italic text-muted">${escapeHtml(obj.imagen_titulo || 'Imagen')} · Wikipedia</p>
-        </div>
-      `;
-    }
-
-    // --- CONFETI LIGERO ---
-    function lanzarConfeti() {
+    function lanzarConfeti(dorado = false) {
       const canvas = document.getElementById('confetti-canvas');
       const ctx = canvas.getContext('2d');
       canvas.width = window.innerWidth;
       canvas.height = window.innerHeight;
 
-      const colores = ['#C86D44', '#2A7B88', '#DDA032', '#2E8555', '#E89B72'];
-      const particulas = Array.from({ length: 45 }, () => ({
+      const colores = dorado ? ['#DDA032', '#F4C44E', '#FFF0B3', '#C86D44'] : ['#C86D44', '#2A7B88', '#DDA032', '#2E8555'];
+      const particulas = Array.from({ length: dorado ? 80 : 45 }, () => ({
         x: canvas.width / 2 + (Math.random() - 0.5) * 120,
-        y: canvas.height * 0.42,
-        vx: (Math.random() - 0.5) * 9,
-        vy: -Math.random() * 10 - 3,
+        y: canvas.height * 0.4,
+        vx: (Math.random() - 0.5) * 10,
+        vy: -Math.random() * 10 - 4,
         size: Math.random() * 6 + 4,
         color: colores[Math.floor(Math.random() * colores.length)],
         rot: Math.random() * Math.PI,
-        vrot: (Math.random() - 0.5) * 0.25,
-        life: 65,
+        vrot: (Math.random() - 0.5) * 0.2,
+        life: 70,
       }));
 
       function frame() {
@@ -370,11 +359,11 @@
           vivas = true;
           p.x += p.vx;
           p.y += p.vy;
-          p.vy += 0.32;
+          p.vy += 0.3;
           p.rot += p.vrot;
           p.life -= 1;
           ctx.save();
-          ctx.globalAlpha = Math.max(0, p.life / 65);
+          ctx.globalAlpha = Math.max(0, p.life / 70);
           ctx.translate(p.x, p.y);
           ctx.rotate(p.rot);
           ctx.fillStyle = p.color;
@@ -387,78 +376,103 @@
       requestAnimationFrame(frame);
     }
 
-    // --- RENDERIZADO DE COMPONENTES ---
-    function actualizarStatsUI() {
-      document.getElementById('stat-aciertos').textContent = `✓ ${state.stats.aciertos}/${state.stats.total}`;
-      document.getElementById('stat-racha').textContent = `🔥 Racha ${state.stats.racha}`;
-      document.getElementById('stat-bib').textContent = `📚 ${state.stats.total}`;
+    function obtenerDificultadPorPaso(paso) {
+      if (paso <= 3) return 'Fácil';
+      if (paso <= 7) return 'Media';
+      return 'Difícil';
     }
 
-    function renderControlesJuego() {
-      document.getElementById('chips-categorias').innerHTML = CATEGORIAS.map(cat => {
-        const activo = state.categoria === cat;
-        return `
-          <button
-            onclick="seleccionarCategoria('${escapeHtml(cat)}')"
-            class="shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold border transition active:scale-95 ${
-              activo
-                ? 'bg-tealbrand text-white border-tealbrand shadow-sm'
-                : 'bg-white text-ink border-warmborder'
-            }"
-          >
-            ${escapeHtml(cat)}
-          </button>
-        `;
-      }).join('');
+    function renderMapa() {
+      document.getElementById('mapa-progreso-txt').textContent = state.modoBoss
+        ? '💥 BATALLA CONTRA EL JEFE'
+        : `Paso ${state.pasoActual}/10`;
 
-      document.getElementById('selector-dificultad').innerHTML = DIFICULTADES.map(dif => {
-        const activo = state.dificultad === dif;
-        return `
-          <button
-            onclick="seleccionarDificultad('${escapeHtml(dif)}')"
-            class="py-1.5 rounded-xl text-xs font-bold transition ${
-              activo
-                ? 'bg-terracotta text-white shadow-sm'
-                : 'text-muted hover:text-ink'
-            }"
-          >
-            ${escapeHtml(dif)}
-          </button>
-        `;
-      }).join('');
-    }
+      const container = document.getElementById('nodos-container');
+      container.innerHTML = Array.from({ length: 11 }, (_, i) => {
+        const step = i + 1;
+        const isBoss = step === 11;
+        const isCurrent = state.modoBoss ? isBoss : (state.pasoActual === step);
+        const isPassed = !state.modoBoss && (state.pasoActual > step);
 
-    function seleccionarCategoria(cat) {
-      state.categoria = cat;
-      renderControlesJuego();
-    }
-
-    function seleccionarDificultad(dif) {
-      state.dificultad = dif;
-      renderControlesJuego();
-    }
-
-    function cambiarTab(tab) {
-      state.tab = tab;
-      ['jugar', 'biblioteca', 'ajustes'].forEach(t => {
-        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
-        const btn = document.getElementById(`nav-${t}`);
-        if (t === tab) {
-          btn.classList.add('bg-[#FDF4EE]', 'text-terracotta');
-          btn.classList.remove('text-muted');
+        let colorCls = 'bg-slate-300 text-slate-600';
+        if (isBoss) {
+          colorCls = isCurrent ? 'bg-bossred text-white scale-110 font-bold border-2 border-amber-400 animate-pulse' : 'bg-red-200 text-red-700';
+        } else if (isCurrent) {
+          colorCls = 'bg-terracotta text-white font-bold scale-110 border-2 border-goldbrand animate-bounce';
+        } else if (isPassed) {
+          colorCls = 'bg-tealbrand text-white';
+        } else if (step <= 3) {
+          colorCls = 'bg-emerald-100 text-emerald-800 border border-emerald-300';
+        } else if (step <= 7) {
+          colorCls = 'bg-amber-100 text-amber-800 border border-amber-300';
         } else {
-          btn.classList.remove('bg-[#FDF4EE]', 'text-terracotta');
-          btn.classList.add('text-muted');
+          colorCls = 'bg-orange-100 text-orange-800 border border-orange-300';
         }
-      });
 
-      if (tab === 'biblioteca') {
-        cerrarDetalleBiblioteca();
-        renderBiblioteca();
-      }
+        return `
+          <div class="w-7 h-7 rounded-full text-[11px] font-bold flex items-center justify-center transition-all ${colorCls}">
+            ${isBoss ? '💀' : step}
+          </div>
+        `;
+      }).join('');
     }
 
-    // --- FLUJO DE JUEGO ---
+    function actualizarStatsUI() {
+      document.getElementById('stat-paso').textContent = state.modoBoss ? '💥 COMBATE JEFE' : `Pasos: ${state.pasoActual}/10 🗺️`;
+      document.getElementById('stat-record').textContent = `🏆 Récord: ${state.stats.mejor_record}`;
+      document.getElementById('stat-jefes').textContent = `💀 Jefes: ${state.stats.bosses_derrotados}`;
+      renderMapa();
+    }
+
+    // --- TEMPORIZADOR DE JEFE ---
+    function iniciarTimerBoss() {
+      detenerTimerBoss();
+      state.tiempoRestante = 10.0;
+      const wrapper = document.getElementById('boss-timer-wrapper');
+      const tSec = document.getElementById('timer-segundos');
+      const tBar = document.getElementById('timer-bar');
+      const tLabel = document.getElementById('timer-label');
+
+      wrapper.classList.remove('hidden', 'anim-panic');
+      tBar.style.width = '100%';
+
+      state.timerInterval = setInterval(() => {
+        state.tiempoRestante -= 0.1;
+        if (state.tiempoRestante <= 0) {
+          state.tiempoRestante = 0;
+          detenerTimerBoss();
+          tSec.textContent = '0.0s';
+          tBar.style.width = '0%';
+          responder(-1);
+        } else {
+          tSec.textContent = `${state.tiempoRestante.toFixed(1)}s`;
+          tBar.style.width = `${(state.tiempoRestante / 10) * 100}%`;
+          if (state.tiempoRestante <= 3.5) {
+            wrapper.classList.add('anim-panic');
+            tLabel.textContent = '🚨 ¡RESPONDE YA O MUERES!';
+            tSec.className = 'font-extrabold text-sm text-red-700 animate-bounce';
+            tBar.className = 'bg-red-700 h-full transition-all duration-100 ease-linear';
+          } else {
+            wrapper.classList.remove('anim-panic');
+            tLabel.textContent = '⏰ ¡TIEMPO LÍMITE: 10 SEGUNDOS!';
+            tSec.className = 'font-extrabold text-sm text-bossred';
+            tBar.className = 'bg-bossred h-full transition-all duration-100 ease-linear';
+          }
+        }
+      }, 100);
+    }
+
+    function detenerTimerBoss() {
+      if (state.timerInterval) {
+        clearInterval(state.timerInterval);
+        state.timerInterval = null;
+      }
+      const wrapper = document.getElementById('boss-timer-wrapper');
+      wrapper.classList.add('hidden');
+      wrapper.classList.remove('anim-panic');
+    }
+
+    // --- CARGAR PREGUNTAS ---
     async function cargarNuevaPregunta() {
       if (state.cargando) return;
       state.cargando = true;
@@ -468,29 +482,41 @@
 
       document.getElementById('box-error').classList.add('hidden');
       document.getElementById('box-inicio').classList.add('hidden');
+      document.getElementById('alerta-boss').classList.add('hidden');
       document.getElementById('box-pregunta').classList.add('hidden');
       document.getElementById('box-feedback').classList.add('hidden');
       document.getElementById('box-cargando').classList.remove('hidden');
+
+      if (!state.modoBoss && state.pasoActual === 0) {
+        state.pasoActual = 1;
+      }
+      actualizarStatsUI();
 
       try {
         const res = await fetch('/api/pregunta', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            categoria: state.categoria,
-            dificultad: state.dificultad,
+            categoria: 'Todas (Mix)',
+            dificultad: obtenerDificultadPorPaso(state.pasoActual),
+            es_boss: state.modoBoss,
+            boss_nombre: state.bossNombre,
           }),
         });
         const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || 'No se pudo generar la pregunta');
+        if (!res.ok) throw new Error(data.detail || 'Error al generar la pregunta');
 
         state.preguntaActual = data;
         document.getElementById('box-cargando').classList.add('hidden');
         renderPregunta();
+
+        if (state.modoBoss) {
+          iniciarTimerBoss();
+        }
       } catch (err) {
         document.getElementById('box-cargando').classList.add('hidden');
         const errBox = document.getElementById('box-error');
-        errBox.innerHTML = `<p class="font-bold mb-1">No se pudo cargar la pregunta</p><p>${escapeHtml(err.message)}</p>`;
+        errBox.innerHTML = `<p class="font-bold">Error de conexión</p><p>${escapeHtml(err.message)}</p>`;
         errBox.classList.remove('hidden');
         document.getElementById('box-inicio').classList.remove('hidden');
       } finally {
@@ -534,18 +560,39 @@
         `;
       }).join('');
 
+      const hpPorc = Math.max(0, (state.bossHp / 3) * 100);
+      const bossBarHtml = state.modoBoss
+        ? `
+          <div class="bg-red-950 border border-bossred p-3 rounded-2xl text-white space-y-2 anim-pop">
+            <div class="flex items-center gap-2.5">
+              <img src="/api/boss/einstein" alt="Einstein" class="w-11 h-11 rounded-xl object-cover object-top border border-bossred" onerror="this.style.display='none'" />
+              <div class="flex-1">
+                <div class="flex justify-between items-center text-xs">
+                  <span class="font-bold text-red-200">Einstein Diabólico</span>
+                  <span class="font-extrabold text-amber-300">${'❤️'.repeat(Math.max(0, state.bossHp))}${'🖤'.repeat(Math.max(0, 3 - state.bossHp))}</span>
+                </div>
+                <div class="w-full bg-red-900/50 h-2 rounded-full overflow-hidden mt-1">
+                  <div class="bg-bossred h-full transition-all duration-300" style="width: ${hpPorc}%"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        `
+        : '';
+
       box.innerHTML = `
         <div class="bg-white border border-warmborder rounded-3xl p-5 shadow-sm space-y-3.5 anim-enter">
+          ${bossBarHtml}
           <div class="flex items-center justify-between">
             <span class="px-3 py-1 rounded-full bg-[#E5F2F4] text-tealbrand text-[11px] font-extrabold uppercase tracking-wide">
               ${escapeHtml(p.categoria)}
             </span>
-            <span class="text-xs font-medium text-muted">${escapeHtml(p.dificultad)}</span>
+            <span class="text-xs font-semibold text-muted">
+              ${state.modoBoss ? 'JEFE FINAL (10s máx)' : `Paso ${state.pasoActual}/10 (${escapeHtml(p.dificultad)})`}
+            </span>
           </div>
 
           <h2 class="font-display text-lg font-bold text-ink leading-snug">${escapeHtml(p.pregunta)}</h2>
-
-          ${!state.sinSpoilers ? bloqueImagenHtml(p) : ''}
 
           <div class="space-y-2.5 pt-1">${opcionesHtml}</div>
         </div>
@@ -558,63 +605,161 @@
       state.respondida = true;
       state.indiceElegido = indice;
 
+      if (state.modoBoss) detenerTimerBoss();
+
       const p = state.preguntaActual;
       const acertada = indice === p.indice_correcto;
 
+      let victoriaFinal = false;
+      let muerteSubita = false;
+
+      if (acertada) {
+        lanzarConfeti(false);
+        if (state.modoBoss) {
+          state.bossHp -= 1;
+          if (state.bossHp <= 0) {
+            victoriaFinal = true;
+          }
+        } else {
+          if (state.pasoActual > state.stats.mejor_record) {
+            state.stats.mejor_record = state.pasoActual;
+            fetch(`/api/record?record_val=${state.pasoActual}&detalles=${encodeURIComponent('Paso ' + state.pasoActual + ' del camino')}`, { method: 'POST' });
+          }
+        }
+      } else {
+        muerteSubita = true;
+      }
+
       renderPregunta();
-      if (acertada) lanzarConfeti();
 
       const fb = document.getElementById('box-feedback');
-      fb.innerHTML = `
-        <div class="${acertada ? 'bg-[#E7F6EC] border-[#2E8555]' : 'bg-[#FDECEC] border-[#C94A38]'} border-2 rounded-3xl p-5 space-y-3.5 anim-enter">
-          <div class="flex items-center gap-2">
-            <span class="text-xl">${acertada ? '🎉' : '💡'}</span>
-            <h3 class="font-bold text-base ${acertada ? 'text-[#216842]' : 'text-[#A33627]'}">
-              ${acertada ? '¡Correcto! Muy bien jugada.' : `Era: ${escapeHtml(p.opciones[p.indice_correcto])}`}
-            </h3>
+      const colorBorde = acertada ? '#2E8555' : '#C94A38';
+      const colorFondo = acertada ? '#E7F6EC' : '#FDECEC';
+      const titulo = acertada
+        ? (state.modoBoss ? `💥 ¡GOLPE AL JEFE! Einstein pierde 1 ❤️ (Le quedan ${state.bossHp})` : `✓ ¡Correcto! Paso ${state.pasoActual}/10 superado.`)
+        : (indice === -1 ? '⏰ ¡TIEMPO AGOTADO! Einstein te fulminó.' : `❌ ¡FALLASTE! Era: ${escapeHtml(p.opciones[p.indice_correcto])}`);
+
+      const bloqueImagen = p.imagen_url
+        ? `
+          <div class="bg-white/90 rounded-2xl p-2 text-center space-y-1">
+            <img src="${escapeHtml(p.imagen_url)}" referrerpolicy="no-referrer" alt="${escapeHtml(p.imagen_titulo || '')}" class="max-h-48 w-full object-contain rounded-xl mx-auto" onerror="this.parentElement.style.display='none'" />
+            <p class="text-[10px] italic text-muted">${escapeHtml(p.imagen_titulo || 'Imagen')} · Wikipedia</p>
           </div>
+        `
+        : '';
 
-          ${state.sinSpoilers ? bloqueImagenHtml(p) : ''}
+      let bloqueAccion = '';
 
+      if (victoriaFinal) {
+        lanzarConfeti(true);
+        bloqueAccion = `
+          <div class="bg-amber-950 border-2 border-goldbrand text-white rounded-3xl p-5 text-center space-y-4 shadow-xl anim-enter">
+            <p class="text-4xl animate-bounce">🏆</p>
+            <h3 class="font-display text-2xl font-black text-amber-300">¡VICTORIA ABSOLUTA!</h3>
+            <p class="text-sm text-amber-100">Has derrotado a Einstein Diabólico, desarmado su reactor espacio-temporal y salvado la ciencia.</p>
+            <button onclick="reiniciarJuegoTotal()" class="w-full py-3.5 rounded-2xl bg-goldbrand hover:bg-amber-500 text-ink font-extrabold text-sm shadow-md active:scale-95 transition">
+              🎮 Jugar de nuevo
+            </button>
+          </div>
+        `;
+      } else if (muerteSubita) {
+        bloqueAccion = `
+          <div class="bg-black border-2 border-bossred text-white rounded-3xl p-5 text-center space-y-3.5 shadow-xl anim-enter">
+            <p class="text-3xl animate-pulse">💀 GAME OVER 💀</p>
+            <h3 class="font-display text-xl font-bold text-red-400">Has caído en combate</h3>
+            <p class="text-xs text-red-200">En CulturizaT un solo error te manda de vuelta al principio del camino.</p>
+            <button onclick="reiniciarJuegoTotal()" class="w-full py-3.5 rounded-2xl bg-bossred hover:bg-red-700 text-white font-extrabold text-sm shadow-md active:scale-95 transition">
+              🔄 Volver al Paso 1 (Reintentar)
+            </button>
+          </div>
+        `;
+      } else if (!state.modoBoss && state.pasoActual === 10) {
+        bloqueAccion = `
+          <div class="bg-red-950 border-2 border-bossred text-white rounded-3xl p-5 text-center space-y-3.5 shadow-xl anim-enter">
+            <p class="text-2xl font-extrabold">🚪 EL LABORATORIO SECRETO</p>
+            <h3 class="font-display text-lg font-bold text-amber-300">¡Has completado los 10 pasos!</h3>
+            <p class="text-xs text-red-100">Frente a ti se alza Einstein Diabólico. Tienes 10 segundos por pregunta y necesitas 3 aciertos para derrotarle.</p>
+            <button onclick="entrarAlBoss()" class="w-full py-3.5 rounded-2xl bg-bossred hover:bg-red-700 text-white font-extrabold text-sm shadow-md active:scale-95 transition">
+              ⚡ ENTRAR A LA BATALLA FINAL ⚡
+            </button>
+          </div>
+        `;
+      } else {
+        const sigTexto = state.modoBoss ? 'Siguiente pregunta del Jefe →' : `Continuar al Paso ${state.pasoActual + 1}/10 →`;
+        bloqueAccion = `
+          <button onclick="avanzarODespachar()" class="w-full py-3.5 rounded-2xl bg-tealbrand text-white font-bold text-sm shadow-md active:scale-95 transition">
+            ${sigTexto}
+          </button>
+        `;
+      }
+
+      fb.innerHTML = `
+        <div class="border-2 rounded-3xl p-5 space-y-3.5 anim-enter" style="background-color: ${colorFondo}; border-color: ${colorBorde}">
+          <h3 class="font-bold text-base" style="color: ${colorBorde}">${titulo}</h3>
+          ${bloqueImagen}
           <p class="text-sm text-ink leading-relaxed">${escapeHtml(p.explicacion)}</p>
-
           <div class="bg-white border border-goldbrand/70 rounded-2xl p-3.5 text-xs text-ink leading-relaxed">
             <span class="font-bold text-[#A66F0F]">Dato curioso:</span> ${escapeHtml(p.dato_curioso)}
           </div>
-
-          <p class="text-[11px] font-semibold text-tealbrand">📚 Guardada automáticamente en tu Biblioteca</p>
         </div>
-
-        <button
-          onclick="cargarNuevaPregunta()"
-          class="w-full py-3.5 rounded-2xl bg-tealbrand text-white font-bold text-sm shadow-md shadow-tealbrand/25 active:scale-[0.98] transition"
-        >
-          Siguiente pregunta →
-        </button>
+        ${bloqueAccion}
       `;
       fb.classList.remove('hidden');
       setTimeout(() => fb.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 100);
 
-      // Guardar en backend
       try {
-        const res = await fetch('/api/biblioteca', {
+        await fetch('/api/biblioteca', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             ...p,
             indice_usuario: indice,
             acertada,
+            es_boss: state.modoBoss,
+            boss_nombre: state.bossNombre,
+            partida_ganada: victoriaFinal,
           }),
         });
-        if (res.ok) {
-          const saved = await res.json();
-          state.biblioteca.unshift(saved.item);
-          state.stats = saved.stats;
-          actualizarStatsUI();
-        }
+        await cargarEstadoInicial();
       } catch (e) {
         console.error(e);
       }
+    }
+
+    function avanzarODespachar() {
+      if (!state.modoBoss) {
+        state.pasoActual += 1;
+      }
+      cargarNuevaPregunta();
+    }
+
+    function entrarAlBoss() {
+      document.getElementById('box-feedback').classList.add('hidden');
+      document.getElementById('box-pregunta').classList.add('hidden');
+      document.getElementById('alerta-boss').classList.remove('hidden');
+      state.modoBoss = true;
+      state.bossHp = 3;
+      actualizarStatsUI();
+    }
+
+    function comenzarCombateBoss() {
+      cargarNuevaPregunta();
+    }
+
+    function reiniciarJuegoTotal() {
+      detenerTimerBoss();
+      state.pasoActual = 0;
+      state.modoBoss = false;
+      state.bossHp = 3;
+      state.preguntaActual = null;
+      state.respondida = false;
+
+      document.getElementById('box-feedback').classList.add('hidden');
+      document.getElementById('box-pregunta').classList.add('hidden');
+      document.getElementById('alerta-boss').classList.add('hidden');
+      document.getElementById('box-inicio').classList.remove('hidden');
+
+      actualizarStatsUI();
     }
 
     // --- BIBLIOTECA ---
@@ -634,12 +779,9 @@
       document.getElementById('filtros-bib').innerHTML = filtrosDef.map(([key, label, activeCls]) => {
         const activo = state.filtroBib === key;
         return `
-          <button
-            onclick="setFiltroBib('${key}')"
-            class="px-3 py-1.5 rounded-full text-xs font-bold border transition ${
-              activo ? `${activeCls} text-white` : 'bg-white border-warmborder text-ink'
-            }"
-          >${label}</button>
+          <button onclick="setFiltroBib('${key}')" class="px-3 py-1.5 rounded-full text-xs font-bold border transition ${
+            activo ? `${activeCls} text-white` : 'bg-white border-warmborder text-ink'
+          }">${label}</button>
         `;
       }).join('');
 
@@ -647,48 +789,32 @@
         if (state.filtroBib === 'acertadas' && !it.acertada) return false;
         if (state.filtroBib === 'falladas' && it.acertada) return false;
         if (q) {
-          const blob = `${it.pregunta} ${it.categoria} ${it.explicacion} ${it.termino_wikipedia}`.toLowerCase();
+          const blob = `${it.pregunta} ${it.categoria} ${it.explicacion}`.toLowerCase();
           if (!blob.includes(q)) return false;
         }
         return true;
       });
 
-      document.getElementById('bib-contador').textContent = `${filtradas.length} fichas`;
       const lista = document.getElementById('lista-fichas');
-
       if (!filtradas.length) {
-        lista.innerHTML = `
-          <div class="bg-white border border-warmborder rounded-3xl p-6 text-center text-xs text-muted">
-            ${state.biblioteca.length ? 'No hay fichas que coincidan con tu búsqueda.' : 'Tu biblioteca está vacía. Responde tu primera pregunta para guardarla aquí.'}
-          </div>
-        `;
+        lista.innerHTML = `<div class="bg-white border border-warmborder rounded-3xl p-6 text-center text-xs text-muted">No hay fichas guardadas.</div>`;
         return;
       }
 
-      lista.innerHTML = filtradas.map(it => {
-        const src = obtenerSrcImagen(it);
-        const miniatura = src
-          ? `<img src="${escapeHtml(src)}" referrerpolicy="no-referrer" class="w-14 h-14 rounded-2xl object-cover shrink-0 bg-sand" onerror="this.style.display='none'" />`
-          : `<div class="w-14 h-14 rounded-2xl shrink-0 flex items-center justify-center text-lg ${it.acertada ? 'bg-[#E7F6EC]' : 'bg-[#FDECEC]'}">${it.acertada ? '✅' : '❌'}</div>`;
-
-        return `
-          <button
-            onclick="abrirDetalleBiblioteca('${escapeHtml(it.id)}')"
-            class="w-full text-left bg-white border border-warmborder rounded-2xl p-3 flex items-center gap-3 shadow-xs active:scale-[0.99] transition"
-          >
-            ${miniatura}
-            <div class="flex-1 min-w-0">
-              <div class="flex items-center justify-between gap-2">
-                <span class="text-[11px] font-bold ${it.acertada ? 'text-[#2E8555]' : 'text-[#C94A38]'}">
-                  ${it.acertada ? '✅' : '❌'} ${escapeHtml(it.categoria)}
-                </span>
-                <span class="text-[10px] text-muted shrink-0">${escapeHtml(it.fecha || '')}</span>
-              </div>
-              <p class="text-xs font-bold text-ink line-clamp-2 mt-1">${escapeHtml(it.pregunta)}</p>
+      lista.innerHTML = filtradas.map(it => `
+        <button onclick="abrirDetalleBiblioteca('${escapeHtml(it.id)}')" class="w-full text-left bg-white border border-warmborder rounded-2xl p-3 flex items-center gap-3 shadow-sm transition">
+          <div class="w-10 h-10 rounded-xl shrink-0 flex items-center justify-center text-lg ${it.acertada ? 'bg-[#E7F6EC]' : 'bg-[#FDECEC]'}">
+            ${it.acertada ? '✅' : '❌'}
+          </div>
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[10px] font-bold ${it.acertada ? 'text-[#2E8555]' : 'text-[#C94A38]'}">${escapeHtml(it.categoria)}</span>
+              <span class="text-[9px] text-muted">${escapeHtml(it.fecha || '')}</span>
             </div>
-          </button>
-        `;
-      }).join('');
+            <p class="text-xs font-bold text-ink line-clamp-1 mt-0.5">${escapeHtml(it.pregunta)}</p>
+          </div>
+        </button>
+      `).join('');
     }
 
     function abrirDetalleBiblioteca(id) {
@@ -696,40 +822,24 @@
       if (!it) return;
 
       const respOk = it.opciones?.[it.indice_correcto] ?? '-';
-      const respUser = it.opciones?.[it.indice_usuario] ?? '-';
+      const respUser = it.indice_usuario === -1 ? 'Tiempo agotado' : (it.opciones?.[it.indice_usuario] ?? '-');
 
       document.getElementById('bib-vista-lista').classList.add('hidden');
       const det = document.getElementById('bib-vista-detalle');
       det.innerHTML = `
         <div class="bg-white border border-warmborder rounded-3xl p-5 shadow-sm space-y-3.5 anim-enter">
-          <div class="flex items-center justify-between">
-            <button onclick="cerrarDetalleBiblioteca()" class="px-3 py-1.5 rounded-xl bg-[#E5F2F4] text-tealbrand text-xs font-bold">
-              ← Volver
-            </button>
-            <button onclick="eliminarFicha('${escapeHtml(it.id)}')" class="px-3 py-1.5 rounded-xl bg-[#FDECEC] text-[#C94A38] text-xs font-bold">
-              Eliminar
-            </button>
-          </div>
-
+          <button onclick="cerrarDetalleBiblioteca()" class="px-3 py-1.5 rounded-xl bg-[#E5F2F4] text-tealbrand text-xs font-bold">← Volver</button>
           <div class="flex items-center justify-between text-xs">
             <span class="px-2.5 py-1 rounded-full bg-sand font-bold text-tealbrand uppercase text-[10px]">${escapeHtml(it.categoria)}</span>
             <span class="text-muted">${escapeHtml(it.fecha || '')}</span>
           </div>
-
           <h3 class="font-display text-lg font-bold text-ink leading-snug">${escapeHtml(it.pregunta)}</h3>
-
-          ${bloqueImagenHtml(it, 'max-h-56')}
-
+          ${it.imagen_url ? `<img src="${escapeHtml(it.imagen_url)}" referrerpolicy="no-referrer" class="max-h-48 w-full object-contain rounded-xl bg-sand p-1" onerror="this.style.display='none'" />` : ''}
           <div class="${it.acertada ? 'bg-[#E7F6EC] border-[#2E8555]' : 'bg-[#FDECEC] border-[#C94A38]'} border rounded-2xl p-3 text-xs space-y-1">
-            <p class="font-bold ${it.acertada ? 'text-[#216842]' : 'text-[#A33627]'}">Tu respuesta: ${escapeHtml(respUser)}</p>
-            <p class="font-bold text-[#216842]">Respuesta correcta: ${escapeHtml(respOk)}</p>
+            <p class="font-bold">Tu respuesta: ${escapeHtml(respUser)}</p>
+            <p class="font-bold">Respuesta correcta: ${escapeHtml(respOk)}</p>
           </div>
-
-          <div class="space-y-1">
-            <p class="text-xs font-bold uppercase tracking-wide text-muted">Explicación</p>
-            <p class="text-sm text-ink leading-relaxed">${escapeHtml(it.explicacion)}</p>
-          </div>
-
+          <p class="text-sm text-ink leading-relaxed">${escapeHtml(it.explicacion)}</p>
           <div class="bg-sand border border-goldbrand/70 rounded-2xl p-3 text-xs text-ink leading-relaxed">
             <span class="font-bold text-[#A66F0F]">💡 Dato curioso:</span> ${escapeHtml(it.dato_curioso)}
           </div>
@@ -743,87 +853,80 @@
       document.getElementById('bib-vista-lista').classList.remove('hidden');
     }
 
-    async function eliminarFicha(id) {
-      try {
-        const res = await fetch(`/api/biblioteca/${encodeURIComponent(id)}`, { method: 'DELETE' });
-        if (!res.ok) return;
-        const data = await res.json();
-        state.biblioteca = state.biblioteca.filter(x => x.id !== id);
-        state.stats = data.stats;
-        actualizarStatsUI();
-        cerrarDetalleBiblioteca();
-        renderBiblioteca();
-        mostrarToast('Ficha eliminada');
-      } catch (e) {
-        mostrarToast('No se pudo eliminar');
-      }
-    }
-
     // --- AJUSTES ---
-    function toggleApiKeyVisibilidad() {
-      const input = document.getElementById('input-apikey');
-      const btn = document.getElementById('btn-ver-key');
-      if (input.type === 'password') {
-        input.type = 'text';
-        btn.textContent = 'Ocultar';
-      } else {
-        input.type = 'password';
-        btn.textContent = 'Ver';
-      }
+    async function usarClaveServidor() {
+      const modelo = document.getElementById('input-modelo').value.trim() || 'gemini-flash-lite-latest';
+      await fetch('/api/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ limpiar_api_key: true, modelo, sin_spoilers: true }),
+      });
+      await cargarEstadoInicial();
+      mostrarToast('Usando clave de Render');
     }
 
     async function guardarAjustes() {
       const apiKey = document.getElementById('input-apikey').value.trim();
       const modelo = document.getElementById('input-modelo').value.trim() || 'gemini-flash-lite-latest';
-      const sinSpoilers = document.getElementById('check-spoilers').checked;
-
-      try {
-        const res = await fetch('/api/config', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            api_key: apiKey || null,
-            modelo,
-            sin_spoilers: sinSpoilers,
-          }),
-        });
-        if (!res.ok) throw new Error();
-        state.sinSpoilers = sinSpoilers;
+      const res = await fetch('/api/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ api_key: apiKey || null, modelo, sin_spoilers: true }),
+      });
+      if (res.ok) {
         document.getElementById('input-apikey').value = '';
-        await cargarEstadoInicial();
         mostrarToast('Ajustes guardados');
-      } catch {
-        mostrarToast('Error al guardar ajustes');
+        await cargarEstadoInicial();
       }
     }
 
-    // --- ARRANQUE ---
+    function cambiarTab(tab) {
+      state.tab = tab;
+      ['jugar', 'biblioteca', 'ajustes'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById(`nav-${t}`);
+        if (t === tab) btn.classList.add('bg-[#FDF4EE]', 'text-terracotta');
+        else btn.classList.remove('bg-[#FDF4EE]', 'text-terracotta');
+      });
+      if (tab === 'biblioteca') {
+        cerrarDetalleBiblioteca();
+        renderBiblioteca();
+      }
+    }
+
     async function cargarEstadoInicial() {
-      const [cfgRes, bibRes] = await Promise.all([
-        fetch('/api/config'),
-        fetch('/api/biblioteca'),
-      ]);
+      const [cfgRes, bibRes] = await Promise.all([fetch('/api/config'), fetch('/api/biblioteca')]);
       const cfg = await cfgRes.json();
       const bib = await bibRes.json();
 
-      state.hasApiKey = cfg.has_api_key;
-      state.sinSpoilers = cfg.sin_spoilers;
+      state.stats = bib.stats;
       state.biblioteca = bib.items || [];
-      state.stats = bib.stats || { total: 0, aciertos: 0, racha: 0 };
+      document.getElementById('input-modelo').value = cfg.modelo;
 
-      document.getElementById('input-modelo').value = cfg.modelo || 'gemini-flash-lite-latest';
-      document.getElementById('check-spoilers').checked = state.sinSpoilers;
-      document.getElementById('hint-apikey').textContent = cfg.has_api_key
-        ? (cfg.env_api_key ? '✓ Clave detectada en variable de entorno (deja vacío para mantenerla).' : '✓ Clave guardada (escribe una nueva solo si quieres cambiarla).')
-        : 'Aún no hay clave configurada.';
-      document.getElementById('info-logo').textContent = cfg.logo_encontrado
-        ? `Logo activo: ${cfg.logo_encontrado}`
-        : `Logo no encontrado en ${cfg.carpeta_base} (guárdalo como logo.png o logo.jpg).`;
+      const badge = document.getElementById('badge-apikey-estado');
+      const btnEnv = document.getElementById('btn-usar-env');
+
+      if (cfg.api_key_origen === 'env') {
+        badge.className = 'rounded-2xl p-3 text-xs font-semibold bg-[#E7F6EC] border border-[#2E8555] text-[#216842]';
+        badge.textContent = `✓ API Key activa (${cfg.api_key_masked}) desde Render (${cfg.env_var_nombre || 'Environment'}).`;
+        btnEnv.classList.add('hidden');
+      } else if (cfg.api_key_origen === 'db') {
+        badge.className = 'rounded-2xl p-3 text-xs font-semibold bg-[#E5F2F4] border border-tealbrand text-tealbrand';
+        badge.textContent = `✓ API Key guardada en Ajustes (${cfg.api_key_masked}).`;
+        btnEnv.classList.toggle('hidden', !cfg.env_api_key);
+      } else {
+        badge.className = 'rounded-2xl p-3 text-xs font-semibold bg-[#FDECEC] border border-[#C94A38] text-[#962D1F]';
+        badge.textContent = '⚠️ API Key no detectada. Añádela en Ajustes o en Render (Environment).';
+        btnEnv.classList.add('hidden');
+      }
+
+      document.getElementById('info-logo').textContent =
+        `Logo: ${cfg.logo_encontrado || 'no encontrado'} · Jefe: ${cfg.boss_encontrado || 'boss_einstein.jpg no encontrado'}`;
+      document.getElementById('info-db').textContent = `Base de datos activa: ${String(cfg.db_modo || 'sqlite').toUpperCase()}`;
 
       actualizarStatsUI();
     }
 
-    renderControlesJuego();
     cambiarTab('jugar');
     cargarEstadoInicial();
   </script>

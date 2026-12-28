@@ -22,15 +22,15 @@ INDEX_FILE = os.path.join(BASE_DIR, "index.html")
 
 MODELO_DEFECTO = "gemini-flash-lite-latest"
 WIKI_HEADERS = {
-    "User-Agent": "CulturizaTApp/2.0 (https://culturizat.local; contacto@culturizat.local)"
+    "User-Agent": "CulturizaTApp/2.5 (https://culturizat.local; contacto@culturizat.local)"
 }
 
 
 # --- CAPA DE BASE DE DATOS (TURSO HTTP / SQLITE LOCAL) ---
 class Database:
     def __init__(self):
-        turso_url = os.getenv("TURSO_DATABASE_URL", "").strip()
-        turso_token = os.getenv("TURSO_AUTH_TOKEN", "").strip()
+        turso_url = os.getenv("TURSO_DATABASE_URL", "").strip().strip('"').strip("'")
+        turso_token = os.getenv("TURSO_AUTH_TOKEN", "").strip().strip('"').strip("'")
 
         if turso_url and turso_token:
             base_url = turso_url.rstrip("/")
@@ -142,6 +142,17 @@ class Database:
             )
             """
         )
+        self.execute(
+            """
+            CREATE TABLE IF NOT EXISTS records (
+                id TEXT PRIMARY KEY,
+                fecha TEXT NOT NULL,
+                tipo_evento TEXT NOT NULL,
+                detalles TEXT NOT NULL,
+                valor INTEGER NOT NULL
+            )
+            """
+        )
 
 
 db = Database()
@@ -153,7 +164,7 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="CulturizaT API", lifespan=lifespan)
+app = FastAPI(title="CulturizaT Boss Edition", lifespan=lifespan)
 
 
 # --- MODELOS PYDANTIC ---
@@ -175,7 +186,9 @@ class PreguntaCultura(BaseModel):
 
 class SolicitudPregunta(BaseModel):
     categoria: str = "Todas (Mix)"
-    dificultad: str = "Media"
+    dificultad: str = "Fácil"
+    es_boss: bool = False
+    boss_nombre: str = "Einstein Diabólico"
 
 
 class EntradaBiblioteca(BaseModel):
@@ -189,26 +202,52 @@ class EntradaBiblioteca(BaseModel):
     explicacion: str
     dato_curioso: str
     termino_wikipedia: str
-    imagen_archivo: str | None = None
     imagen_url: str | None = None
     imagen_titulo: str | None = None
+    es_boss: bool = False
+    boss_nombre: str = ""
+    partida_ganada: bool = False
 
 
 class ConfigPayload(BaseModel):
     api_key: str | None = None
+    limpiar_api_key: bool = False
     modelo: str = MODELO_DEFECTO
     sin_spoilers: bool = True
 
 
 # --- UTILIDADES ---
+def limpiar_valor(v: str | None) -> str:
+    return (v or "").strip().strip('"').strip("'")
+
+
+def obtener_env_api_key() -> tuple[str, str | None]:
+    for nombre in ("GEMINI_API_KEY", "GOOGLE_API_KEY", "GEMINI_KEY", "API_KEY"):
+        val = limpiar_valor(os.getenv(nombre))
+        if val:
+            return val, nombre
+    return "", None
+
+
+def enmascarar_clave(clave: str) -> str:
+    if not clave:
+        return ""
+    if len(clave) <= 10:
+        return "••••••••"
+    return f"{clave[:4]}••••••{clave[-4:]}"
+
+
 def obtener_config() -> dict:
     filas = db.execute("SELECT clave, valor FROM config")
     datos = {f["clave"]: f["valor"] for f in filas}
+    mejor_record = int(datos.get("mejor_record", "0") or 0)
+    bosses_derrotados = int(datos.get("bosses_derrotados", "0") or 0)
     return {
-        "api_key": datos.get("api_key", ""),
+        "api_key": limpiar_valor(datos.get("api_key", "")),
         "modelo": datos.get("modelo") or MODELO_DEFECTO,
         "sin_spoilers": datos.get("sin_spoilers", "1") == "1",
-        "racha": int(datos.get("racha", "0") or 0),
+        "mejor_record": mejor_record,
+        "bosses_derrotados": bosses_derrotados,
     }
 
 
@@ -222,8 +261,14 @@ def guardar_clave_config(clave: str, valor: str):
     )
 
 
-def resolver_api_key(cfg: dict) -> str:
-    return (cfg.get("api_key") or "").strip() or os.getenv("GEMINI_API_KEY", "").strip()
+def resolver_api_key(cfg: dict) -> tuple[str, str]:
+    env_key, _ = obtener_env_api_key()
+    db_key = limpiar_valor(cfg.get("api_key"))
+    if db_key:
+        return db_key, "db"
+    if env_key:
+        return env_key, "env"
+    return "", "none"
 
 
 def fila_a_item(row: dict) -> dict:
@@ -259,34 +304,33 @@ def obtener_stats() -> dict:
     return {
         "total": int(fila["total"] or 0),
         "aciertos": int(fila["aciertos"] or 0),
-        "racha": cfg["racha"],
+        "mejor_record": cfg["mejor_record"],
+        "bosses_derrotados": cfg["bosses_derrotados"],
     }
 
 
-def buscar_logo() -> str | None:
-    prioritarios = [
-        "logo.png",
-        "logo.jpg",
-        "logo.jpeg",
-        "logo.webp",
-        "culturizat.png",
-        "culturizat.jpg",
-        "culturizat.jpeg",
+def buscar_boss_imagen() -> str | None:
+    nombres = [
+        "boss_einstein.jpg",
+        "boss_einstein.png",
+        "boss_einstein.webp",
+        "boss_einstein.jpeg",
+        "einstein.jpg",
+        "einstein.png",
     ]
+    for n in nombres:
+        p = os.path.join(BASE_DIR, n)
+        if os.path.exists(p):
+            return p
+    return None
+
+
+def buscar_logo() -> str | None:
+    prioritarios = ["logo.png", "logo.jpg", "logo.jpeg", "logo.webp", "culturizat.png"]
     for nombre in prioritarios:
         ruta = os.path.join(BASE_DIR, nombre)
         if os.path.exists(ruta):
             return ruta
-
-    extensiones = (".png", ".jpg", ".jpeg", ".webp")
-    claves = ("logo", "culturiza", "watermarked", "gemini")
-    try:
-        for archivo in os.listdir(BASE_DIR):
-            lower = archivo.lower()
-            if lower.endswith(extensiones) and any(k in lower for k in claves):
-                return os.path.join(BASE_DIR, archivo)
-    except OSError:
-        pass
     return None
 
 
@@ -302,7 +346,6 @@ def obtener_ip_local() -> str:
 
 
 def obtener_imagen_wikipedia(termino: str) -> tuple[str | None, str | None]:
-    """Devuelve (url_remota, titulo_wikipedia) sin escribir en el disco del servidor."""
     def obtener_summary(titulo: str) -> dict | None:
         url = f"https://es.wikipedia.org/api/rest_v1/page/summary/{quote(titulo.replace(' ', '_'))}"
         try:
@@ -347,10 +390,19 @@ def obtener_imagen_wikipedia(termino: str) -> tuple[str | None, str | None]:
     return img_info["source"], data.get("title", termino)
 
 
-# --- RUTAS DE INTERFAZ, PWA Y HEALTHCHECK ---
+# --- RUTAS DE IMÁGENES Y PWA ---
 @app.get("/health")
 def health():
-    return {"status": "ok", "db": db.modo}
+    cfg = obtener_config()
+    key, origen = resolver_api_key(cfg)
+    _, env_nombre = obtener_env_api_key()
+    return {
+        "status": "ok",
+        "db": db.modo,
+        "api_key_configurada": bool(key),
+        "api_key_origen": origen,
+        "env_var_detectada": env_nombre,
+    }
 
 
 @app.get("/")
@@ -361,21 +413,16 @@ def servir_index():
 @app.get("/manifest.json")
 def servir_manifest():
     manifest = {
-        "name": "CulturizaT",
+        "name": "CulturizaT: Einstein Diabólico",
         "short_name": "CulturizaT",
-        "description": "Trivia de cultura general con explicaciones e imágenes",
+        "description": "Videojuego de trivia contra jefes de cultura general",
         "start_url": "/",
         "display": "standalone",
         "orientation": "portrait",
         "background_color": "#FAF6EE",
         "theme_color": "#FAF6EE",
         "icons": [
-            {
-                "src": "/api/logo",
-                "sizes": "512x512",
-                "type": "image/png",
-                "purpose": "any maskable",
-            }
+            {"src": "/api/logo", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
         ],
     }
     return JSONResponse(content=manifest)
@@ -389,52 +436,65 @@ def servir_logo():
     return FileResponse(ruta)
 
 
+@app.get("/api/boss/einstein")
+def servir_boss_einstein():
+    ruta = buscar_boss_imagen()
+    if not ruta:
+        raise HTTPException(status_code=404, detail="Imagen de Einstein no encontrada")
+    return FileResponse(ruta)
+
+
 # --- API DE CONFIGURACIÓN ---
 @app.get("/api/config")
 def get_config():
     cfg = obtener_config()
+    key, origen = resolver_api_key(cfg)
+    env_key, env_nombre = obtener_env_api_key()
     logo_ruta = buscar_logo()
-    env_key = bool(os.getenv("GEMINI_API_KEY", "").strip())
-    logo_texto = (
-        f"{os.path.basename(logo_ruta)} · BD: {db.modo.upper()}"
-        if logo_ruta
-        else None
-    )
+    boss_ruta = buscar_boss_imagen()
     return {
-        "has_api_key": bool(resolver_api_key(cfg)),
-        "env_api_key": env_key,
-        "api_key_guardada": bool((cfg.get("api_key") or "").strip()),
+        "has_api_key": bool(key),
+        "api_key_origen": origen,
+        "api_key_masked": enmascarar_clave(key),
+        "env_api_key": bool(env_key),
+        "env_var_nombre": env_nombre,
         "modelo": cfg["modelo"],
         "sin_spoilers": cfg["sin_spoilers"],
-        "racha": cfg["racha"],
-        "logo_encontrado": logo_texto,
+        "mejor_record": cfg["mejor_record"],
+        "bosses_derrotados": cfg["bosses_derrotados"],
+        "logo_encontrado": os.path.basename(logo_ruta) if logo_ruta else None,
+        "boss_encontrado": os.path.basename(boss_ruta) if boss_ruta else None,
+        "db_modo": db.modo,
         "carpeta_base": BASE_DIR,
     }
 
 
 @app.post("/api/config")
 def save_config(payload: ConfigPayload):
-    if payload.api_key is not None and payload.api_key.strip() != "":
-        guardar_clave_config("api_key", payload.api_key.strip())
+    if payload.limpiar_api_key:
+        guardar_clave_config("api_key", "")
+    elif payload.api_key is not None and limpiar_valor(payload.api_key) != "":
+        guardar_clave_config("api_key", limpiar_valor(payload.api_key))
+
     modelo = payload.modelo.strip() or MODELO_DEFECTO
     guardar_clave_config("modelo", modelo)
     guardar_clave_config("sin_spoilers", "1" if payload.sin_spoilers else "0")
     return {"ok": True, "modelo": modelo, "sin_spoilers": payload.sin_spoilers}
 
 
-# --- API DE GENERACIÓN DE PREGUNTAS ---
+# --- GENERACIÓN DE PREGUNTAS ---
 @app.post("/api/pregunta")
 def generar_pregunta(req: SolicitudPregunta):
     cfg = obtener_config()
-    api_key = resolver_api_key(cfg)
+    api_key, _ = resolver_api_key(cfg)
     if not api_key:
         raise HTTPException(
             status_code=400,
-            detail="Configura tu API Key de Gemini en Ajustes o en las variables de entorno de Render.",
+            detail="Configura tu API Key de Gemini en Ajustes o en Render (Environment) para jugar.",
         )
 
     recientes_rows = db.execute(
-        "SELECT termino_wikipedia FROM biblioteca ORDER BY CAST(id AS INTEGER) DESC LIMIT 25"
+        "SELECT termino_wikipedia FROM biblioteca ORDER BY CAST(id AS INTEGER) DESC LIMIT 20"
     )
     recientes = [r["termino_wikipedia"] for r in recientes_rows if r.get("termino_wikipedia")]
     evitar = ", ".join(recientes) if recientes else "ninguno todavía"
@@ -445,15 +505,24 @@ def generar_pregunta(req: SolicitudPregunta):
         else f"la categoría debe ser obligatoriamente '{req.categoria}'"
     )
 
+    if req.es_boss:
+        contexto_boss = f"""
+        ¡ESTA PREGUNTA ES PARA UN COMBATE DE JEFE FINAL CONTRA {req.boss_nombre.upper()}!
+        El tono debe ser épico y desafiante, preferiblemente con ciencia, física, historia o grandes enigmas.
+        Nivel: Muy exigente y de cultura general rigurosa (Difícil/Experto).
+        """
+    else:
+        contexto_boss = f"Nivel de dificultad: {req.dificultad}."
+
     prompt = f"""
-    Eres el motor educativo de la app móvil 'CulturizaT'. Genera una pregunta tipo test de cultura general en español.
+    Eres el motor del videojuego educativo 'CulturizaT'. Genera una pregunta tipo test de cultura general en español.
+    {contexto_boss}
     Requisitos:
     - {filtro_cat}.
-    - Nivel de dificultad: {req.dificultad}.
     - Exactamente 4 opciones plausibles y solo 1 correcta.
     - No repitas ni te parezcas a estos temas ya vistos: {evitar}.
-    - En 'explicacion', redacta 3 a 5 líneas claras, amenas y con rigor histórico, artístico o científico.
-    - En 'termino_wikipedia', pon el título exacto de un artículo de Wikipedia en español que tenga buena fotografía.
+    - En 'explicacion', redacta 3 a 5 líneas didácticas, amenas y con rigor.
+    - En 'termino_wikipedia', pon el título exacto de un artículo de Wikipedia en español que ilustre la respuesta.
     """
 
     try:
@@ -476,26 +545,29 @@ def generar_pregunta(req: SolicitudPregunta):
 
     return {
         "categoria": pregunta.categoria,
-        "dificultad": req.dificultad,
+        "dificultad": "JEFE FINAL" if req.es_boss else req.dificultad,
         "pregunta": pregunta.pregunta,
         "opciones": pregunta.opciones[:4],
         "indice_correcto": pregunta.indice_correcto,
         "explicacion": pregunta.explicacion,
         "dato_curioso": pregunta.dato_curioso,
         "termino_wikipedia": pregunta.termino_wikipedia,
-        "imagen_archivo": None,
         "imagen_url": img_url,
         "imagen_titulo": img_titulo,
     }
 
 
-# --- API DE BIBLIOTECA ---
+# --- BIBLIOTECA Y RÉCORDS ---
 @app.get("/api/biblioteca")
 def listar_biblioteca():
     filas = db.execute("SELECT * FROM biblioteca ORDER BY CAST(id AS INTEGER) DESC")
+    records_filas = db.execute(
+        "SELECT id, fecha, tipo_evento, detalles, valor FROM records ORDER BY valor DESC, id DESC LIMIT 10"
+    )
     return {
         "items": [fila_a_item(f) for f in filas],
         "stats": obtener_stats(),
+        "records_bosses": [dict(r) for r in records_filas],
     }
 
 
@@ -531,18 +603,45 @@ def guardar_en_biblioteca(entrada: EntradaBiblioteca):
     )
 
     cfg = obtener_config()
-    nueva_racha = cfg["racha"] + 1 if entrada.acertada else 0
-    guardar_clave_config("racha", str(nueva_racha))
 
-    item = entrada.model_dump()
-    item["id"] = item_id
-    item["fecha"] = fecha
-    item["imagen_archivo"] = None
+    if entrada.partida_ganada and entrada.es_boss:
+        nuevos_bosses = cfg["bosses_derrotados"] + 1
+        guardar_clave_config("bosses_derrotados", str(nuevos_bosses))
+        db.execute(
+            """
+            INSERT INTO records (id, fecha, tipo_evento, detalles, valor)
+            VALUES (?, ?, 'boss_derrotado', ?, ?)
+            """,
+            (item_id, fecha, f"Derrotó a {entrada.boss_nombre}", nuevos_bosses),
+        )
+
+    item_resp = entrada.model_dump()
+    item_resp["id"] = item_id
+    item_resp["fecha"] = fecha
 
     return {
-        "item": item,
+        "item": item_resp,
         "stats": obtener_stats(),
     }
+
+
+@app.post("/api/record")
+def registrar_record(record_val: int, detalles: str):
+    item_id = str(int(time.time() * 1000))
+    fecha = datetime.now().strftime("%d/%m/%Y %H:%M")
+    cfg = obtener_config()
+
+    if record_val > cfg["mejor_record"]:
+        guardar_clave_config("mejor_record", str(record_val))
+
+    db.execute(
+        """
+        INSERT INTO records (id, fecha, tipo_evento, detalles, valor)
+        VALUES (?, ?, 'record_camino', ?, ?)
+        """,
+        (item_id, fecha, detalles, record_val),
+    )
+    return {"ok": True, "stats": obtener_stats()}
 
 
 @app.delete("/api/biblioteca/{item_id}")
@@ -562,7 +661,7 @@ if __name__ == "__main__":
     puerto = int(os.getenv("PORT", 8000))
     ip_local = obtener_ip_local()
     print("\n==========================================")
-    print(f"  CulturizaT ({db.modo.upper()})")
+    print("  CulturizaT: Einstein Diabólico Boss Edition")
     print(f"  En este PC:   http://localhost:{puerto}")
     print(f"  En tu móvil:  http://{ip_local}:{puerto}")
     print("==========================================\n")
