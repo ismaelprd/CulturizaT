@@ -1,0 +1,569 @@
+import json
+import os
+import socket
+import sqlite3
+import time
+from contextlib import asynccontextmanager
+from datetime import datetime
+from urllib.parse import quote
+
+import requests
+import uvicorn
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse, JSONResponse
+from google import genai
+from google.genai import types
+from pydantic import BaseModel, Field
+
+# --- RUTAS Y CONSTANTES ---
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+LOCAL_DB_FILE = os.path.join(BASE_DIR, "culturizat.db")
+INDEX_FILE = os.path.join(BASE_DIR, "index.html")
+
+MODELO_DEFECTO = "gemini-flash-lite-latest"
+WIKI_HEADERS = {
+    "User-Agent": "CulturizaTApp/2.0 (https://culturizat.local; contacto@culturizat.local)"
+}
+
+
+# --- CAPA DE BASE DE DATOS (TURSO HTTP / SQLITE LOCAL) ---
+class Database:
+    def __init__(self):
+        turso_url = os.getenv("TURSO_DATABASE_URL", "").strip()
+        turso_token = os.getenv("TURSO_AUTH_TOKEN", "").strip()
+
+        if turso_url and turso_token:
+            base_url = turso_url.rstrip("/")
+            if base_url.startswith("libsql://"):
+                base_url = "https://" + base_url[len("libsql://"):]
+            self.http_url = f"{base_url}/v2/pipeline"
+            self.auth_token = turso_token
+            self.modo = "turso"
+        else:
+            self.http_url = None
+            self.auth_token = None
+            self.modo = "sqlite"
+
+    @staticmethod
+    def _encode_arg(val) -> dict:
+        if val is None:
+            return {"type": "null"}
+        if isinstance(val, bool):
+            return {"type": "integer", "value": "1" if val else "0"}
+        if isinstance(val, int):
+            return {"type": "integer", "value": str(val)}
+        if isinstance(val, float):
+            return {"type": "float", "value": val}
+        return {"type": "text", "value": str(val)}
+
+    @staticmethod
+    def _decode_cell(cell: dict):
+        t = cell.get("type")
+        if t == "null":
+            return None
+        v = cell.get("value")
+        if t == "integer":
+            return int(v)
+        if t == "float":
+            return float(v)
+        return v
+
+    def execute(self, sql: str, params: list | tuple = ()) -> list[dict]:
+        if self.modo == "turso":
+            payload = {
+                "requests": [
+                    {
+                        "type": "execute",
+                        "stmt": {
+                            "sql": sql,
+                            "args": [self._encode_arg(p) for p in params],
+                        },
+                    },
+                    {"type": "close"},
+                ]
+            }
+            resp = requests.post(
+                self.http_url,
+                headers={
+                    "Authorization": f"Bearer {self.auth_token}",
+                    "Content-Type": "application/json",
+                },
+                json=payload,
+                timeout=12,
+            )
+            resp.raise_for_status()
+            data = resp.json()
+            first = data["results"][0]
+            if first.get("type") == "error":
+                raise RuntimeError(first.get("error", {}).get("message", "Error en Turso"))
+            result = first["response"]["result"]
+            cols = [c["name"] for c in result.get("cols", [])]
+            return [
+                {cols[i]: self._decode_cell(row[i]) for i in range(len(cols))}
+                for row in result.get("rows", [])
+            ]
+
+        conn = sqlite3.connect(LOCAL_DB_FILE)
+        conn.row_factory = sqlite3.Row
+        try:
+            cur = conn.execute(sql, params)
+            rows = [dict(r) for r in cur.fetchall()] if cur.description else []
+            conn.commit()
+            return rows
+        finally:
+            conn.close()
+
+    def init(self):
+        self.execute(
+            """
+            CREATE TABLE IF NOT EXISTS biblioteca (
+                id TEXT PRIMARY KEY,
+                fecha TEXT NOT NULL,
+                categoria TEXT NOT NULL,
+                dificultad TEXT NOT NULL,
+                pregunta TEXT NOT NULL,
+                opciones_json TEXT NOT NULL,
+                indice_correcto INTEGER NOT NULL,
+                indice_usuario INTEGER NOT NULL,
+                acertada INTEGER NOT NULL,
+                explicacion TEXT NOT NULL,
+                dato_curioso TEXT NOT NULL,
+                termino_wikipedia TEXT NOT NULL,
+                imagen_url TEXT,
+                imagen_titulo TEXT
+            )
+            """
+        )
+        self.execute(
+            """
+            CREATE TABLE IF NOT EXISTS config (
+                clave TEXT PRIMARY KEY,
+                valor TEXT NOT NULL
+            )
+            """
+        )
+
+
+db = Database()
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    db.init()
+    yield
+
+
+app = FastAPI(title="CulturizaT API", lifespan=lifespan)
+
+
+# --- MODELOS PYDANTIC ---
+class PreguntaCultura(BaseModel):
+    categoria: str = Field(description="Categoría concreta de la pregunta")
+    pregunta: str = Field(description="Enunciado claro de la pregunta de cultura general")
+    opciones: list[str] = Field(description="Exactamente 4 opciones de respuesta posibles")
+    indice_correcto: int = Field(description="Índice de la opción correcta (0, 1, 2 o 3)")
+    explicacion: str = Field(
+        description="Explicación didáctica y amena de 3 a 5 líneas sobre por qué esa es la respuesta correcta"
+    )
+    dato_curioso: str = Field(
+        description="Un dato curioso breve relacionado con el tema para redondear el aprendizaje"
+    )
+    termino_wikipedia: str = Field(
+        description="Título exacto de un artículo de Wikipedia en español cuya imagen principal ilustre bien la respuesta"
+    )
+
+
+class SolicitudPregunta(BaseModel):
+    categoria: str = "Todas (Mix)"
+    dificultad: str = "Media"
+
+
+class EntradaBiblioteca(BaseModel):
+    categoria: str
+    dificultad: str
+    pregunta: str
+    opciones: list[str]
+    indice_correcto: int
+    indice_usuario: int
+    acertada: bool
+    explicacion: str
+    dato_curioso: str
+    termino_wikipedia: str
+    imagen_archivo: str | None = None
+    imagen_url: str | None = None
+    imagen_titulo: str | None = None
+
+
+class ConfigPayload(BaseModel):
+    api_key: str | None = None
+    modelo: str = MODELO_DEFECTO
+    sin_spoilers: bool = True
+
+
+# --- UTILIDADES ---
+def obtener_config() -> dict:
+    filas = db.execute("SELECT clave, valor FROM config")
+    datos = {f["clave"]: f["valor"] for f in filas}
+    return {
+        "api_key": datos.get("api_key", ""),
+        "modelo": datos.get("modelo") or MODELO_DEFECTO,
+        "sin_spoilers": datos.get("sin_spoilers", "1") == "1",
+        "racha": int(datos.get("racha", "0") or 0),
+    }
+
+
+def guardar_clave_config(clave: str, valor: str):
+    db.execute(
+        """
+        INSERT INTO config (clave, valor) VALUES (?, ?)
+        ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor
+        """,
+        (clave, valor),
+    )
+
+
+def resolver_api_key(cfg: dict) -> str:
+    return (cfg.get("api_key") or "").strip() or os.getenv("GEMINI_API_KEY", "").strip()
+
+
+def fila_a_item(row: dict) -> dict:
+    try:
+        opciones = json.loads(row["opciones_json"])
+    except (TypeError, json.JSONDecodeError):
+        opciones = []
+    return {
+        "id": row["id"],
+        "fecha": row["fecha"],
+        "categoria": row["categoria"],
+        "dificultad": row["dificultad"],
+        "pregunta": row["pregunta"],
+        "opciones": opciones,
+        "indice_correcto": int(row["indice_correcto"]),
+        "indice_usuario": int(row["indice_usuario"]),
+        "acertada": bool(row["acertada"]),
+        "explicacion": row["explicacion"],
+        "dato_curioso": row["dato_curioso"],
+        "termino_wikipedia": row["termino_wikipedia"],
+        "imagen_archivo": None,
+        "imagen_url": row.get("imagen_url"),
+        "imagen_titulo": row.get("imagen_titulo"),
+    }
+
+
+def obtener_stats() -> dict:
+    res = db.execute(
+        "SELECT COUNT(*) AS total, COALESCE(SUM(acertada), 0) AS aciertos FROM biblioteca"
+    )
+    fila = res[0] if res else {"total": 0, "aciertos": 0}
+    cfg = obtener_config()
+    return {
+        "total": int(fila["total"] or 0),
+        "aciertos": int(fila["aciertos"] or 0),
+        "racha": cfg["racha"],
+    }
+
+
+def buscar_logo() -> str | None:
+    prioritarios = [
+        "logo.png",
+        "logo.jpg",
+        "logo.jpeg",
+        "logo.webp",
+        "culturizat.png",
+        "culturizat.jpg",
+        "culturizat.jpeg",
+    ]
+    for nombre in prioritarios:
+        ruta = os.path.join(BASE_DIR, nombre)
+        if os.path.exists(ruta):
+            return ruta
+
+    extensiones = (".png", ".jpg", ".jpeg", ".webp")
+    claves = ("logo", "culturiza", "watermarked", "gemini")
+    try:
+        for archivo in os.listdir(BASE_DIR):
+            lower = archivo.lower()
+            if lower.endswith(extensiones) and any(k in lower for k in claves):
+                return os.path.join(BASE_DIR, archivo)
+    except OSError:
+        pass
+    return None
+
+
+def obtener_ip_local() -> str:
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(("8.8.8.8", 80))
+        ip = s.getsockname()[0]
+        s.close()
+        return ip
+    except OSError:
+        return "127.0.0.1"
+
+
+def obtener_imagen_wikipedia(termino: str) -> tuple[str | None, str | None]:
+    """Devuelve (url_remota, titulo_wikipedia) sin escribir en el disco del servidor."""
+    def obtener_summary(titulo: str) -> dict | None:
+        url = f"https://es.wikipedia.org/api/rest_v1/page/summary/{quote(titulo.replace(' ', '_'))}"
+        try:
+            r = requests.get(url, headers=WIKI_HEADERS, timeout=8)
+            if r.status_code == 200:
+                return r.json()
+        except requests.RequestException:
+            return None
+        return None
+
+    data = obtener_summary(termino)
+
+    if not data or ("thumbnail" not in data and "originalimage" not in data):
+        try:
+            r = requests.get(
+                "https://es.wikipedia.org/w/api.php",
+                params={
+                    "action": "query",
+                    "list": "search",
+                    "srsearch": termino,
+                    "format": "json",
+                    "srlimit": 2,
+                },
+                headers=WIKI_HEADERS,
+                timeout=8,
+            )
+            for item in r.json().get("query", {}).get("search", []):
+                candidato = obtener_summary(item["title"])
+                if candidato and ("thumbnail" in candidato or "originalimage" in candidato):
+                    data = candidato
+                    break
+        except requests.RequestException:
+            pass
+
+    if not data:
+        return None, None
+
+    img_info = data.get("thumbnail") or data.get("originalimage")
+    if not img_info or "source" not in img_info:
+        return None, None
+
+    return img_info["source"], data.get("title", termino)
+
+
+# --- RUTAS DE INTERFAZ, PWA Y HEALTHCHECK ---
+@app.get("/health")
+def health():
+    return {"status": "ok", "db": db.modo}
+
+
+@app.get("/")
+def servir_index():
+    return FileResponse(INDEX_FILE)
+
+
+@app.get("/manifest.json")
+def servir_manifest():
+    manifest = {
+        "name": "CulturizaT",
+        "short_name": "CulturizaT",
+        "description": "Trivia de cultura general con explicaciones e imágenes",
+        "start_url": "/",
+        "display": "standalone",
+        "orientation": "portrait",
+        "background_color": "#FAF6EE",
+        "theme_color": "#FAF6EE",
+        "icons": [
+            {
+                "src": "/api/logo",
+                "sizes": "512x512",
+                "type": "image/png",
+                "purpose": "any maskable",
+            }
+        ],
+    }
+    return JSONResponse(content=manifest)
+
+
+@app.get("/api/logo")
+def servir_logo():
+    ruta = buscar_logo()
+    if not ruta:
+        raise HTTPException(status_code=404, detail="Logo no encontrado")
+    return FileResponse(ruta)
+
+
+# --- API DE CONFIGURACIÓN ---
+@app.get("/api/config")
+def get_config():
+    cfg = obtener_config()
+    logo_ruta = buscar_logo()
+    env_key = bool(os.getenv("GEMINI_API_KEY", "").strip())
+    logo_texto = (
+        f"{os.path.basename(logo_ruta)} · BD: {db.modo.upper()}"
+        if logo_ruta
+        else None
+    )
+    return {
+        "has_api_key": bool(resolver_api_key(cfg)),
+        "env_api_key": env_key,
+        "api_key_guardada": bool((cfg.get("api_key") or "").strip()),
+        "modelo": cfg["modelo"],
+        "sin_spoilers": cfg["sin_spoilers"],
+        "racha": cfg["racha"],
+        "logo_encontrado": logo_texto,
+        "carpeta_base": BASE_DIR,
+    }
+
+
+@app.post("/api/config")
+def save_config(payload: ConfigPayload):
+    if payload.api_key is not None and payload.api_key.strip() != "":
+        guardar_clave_config("api_key", payload.api_key.strip())
+    modelo = payload.modelo.strip() or MODELO_DEFECTO
+    guardar_clave_config("modelo", modelo)
+    guardar_clave_config("sin_spoilers", "1" if payload.sin_spoilers else "0")
+    return {"ok": True, "modelo": modelo, "sin_spoilers": payload.sin_spoilers}
+
+
+# --- API DE GENERACIÓN DE PREGUNTAS ---
+@app.post("/api/pregunta")
+def generar_pregunta(req: SolicitudPregunta):
+    cfg = obtener_config()
+    api_key = resolver_api_key(cfg)
+    if not api_key:
+        raise HTTPException(
+            status_code=400,
+            detail="Configura tu API Key de Gemini en Ajustes o en las variables de entorno de Render.",
+        )
+
+    recientes_rows = db.execute(
+        "SELECT termino_wikipedia FROM biblioteca ORDER BY CAST(id AS INTEGER) DESC LIMIT 25"
+    )
+    recientes = [r["termino_wikipedia"] for r in recientes_rows if r.get("termino_wikipedia")]
+    evitar = ", ".join(recientes) if recientes else "ninguno todavía"
+
+    filtro_cat = (
+        "elige una categoría variada entre Historia, Ciencia, Arte, Geografía, Literatura o Mitología"
+        if req.categoria == "Todas (Mix)"
+        else f"la categoría debe ser obligatoriamente '{req.categoria}'"
+    )
+
+    prompt = f"""
+    Eres el motor educativo de la app móvil 'CulturizaT'. Genera una pregunta tipo test de cultura general en español.
+    Requisitos:
+    - {filtro_cat}.
+    - Nivel de dificultad: {req.dificultad}.
+    - Exactamente 4 opciones plausibles y solo 1 correcta.
+    - No repitas ni te parezcas a estos temas ya vistos: {evitar}.
+    - En 'explicacion', redacta 3 a 5 líneas claras, amenas y con rigor histórico, artístico o científico.
+    - En 'termino_wikipedia', pon el título exacto de un artículo de Wikipedia en español que tenga buena fotografía.
+    """
+
+    try:
+        client = genai.Client(api_key=api_key)
+        response = client.models.generate_content(
+            model=cfg["modelo"],
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                response_mime_type="application/json",
+                response_schema=PreguntaCultura,
+                temperature=0.9,
+            ),
+        )
+        pregunta = PreguntaCultura.model_validate_json(response.text)
+        pregunta.indice_correcto = max(0, min(3, pregunta.indice_correcto))
+    except Exception as ex:
+        raise HTTPException(status_code=500, detail=f"Error con Gemini: {ex}")
+
+    img_url, img_titulo = obtener_imagen_wikipedia(pregunta.termino_wikipedia)
+
+    return {
+        "categoria": pregunta.categoria,
+        "dificultad": req.dificultad,
+        "pregunta": pregunta.pregunta,
+        "opciones": pregunta.opciones[:4],
+        "indice_correcto": pregunta.indice_correcto,
+        "explicacion": pregunta.explicacion,
+        "dato_curioso": pregunta.dato_curioso,
+        "termino_wikipedia": pregunta.termino_wikipedia,
+        "imagen_archivo": None,
+        "imagen_url": img_url,
+        "imagen_titulo": img_titulo,
+    }
+
+
+# --- API DE BIBLIOTECA ---
+@app.get("/api/biblioteca")
+def listar_biblioteca():
+    filas = db.execute("SELECT * FROM biblioteca ORDER BY CAST(id AS INTEGER) DESC")
+    return {
+        "items": [fila_a_item(f) for f in filas],
+        "stats": obtener_stats(),
+    }
+
+
+@app.post("/api/biblioteca")
+def guardar_en_biblioteca(entrada: EntradaBiblioteca):
+    item_id = str(int(time.time() * 1000))
+    fecha = datetime.now().strftime("%d/%m/%Y %H:%M")
+
+    db.execute(
+        """
+        INSERT INTO biblioteca (
+            id, fecha, categoria, dificultad, pregunta, opciones_json,
+            indice_correcto, indice_usuario, acertada, explicacion,
+            dato_curioso, termino_wikipedia, imagen_url, imagen_titulo
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (
+            item_id,
+            fecha,
+            entrada.categoria,
+            entrada.dificultad,
+            entrada.pregunta,
+            json.dumps(entrada.opciones[:4], ensure_ascii=False),
+            entrada.indice_correcto,
+            entrada.indice_usuario,
+            1 if entrada.acertada else 0,
+            entrada.explicacion,
+            entrada.dato_curioso,
+            entrada.termino_wikipedia,
+            entrada.imagen_url,
+            entrada.imagen_titulo,
+        ),
+    )
+
+    cfg = obtener_config()
+    nueva_racha = cfg["racha"] + 1 if entrada.acertada else 0
+    guardar_clave_config("racha", str(nueva_racha))
+
+    item = entrada.model_dump()
+    item["id"] = item_id
+    item["fecha"] = fecha
+    item["imagen_archivo"] = None
+
+    return {
+        "item": item,
+        "stats": obtener_stats(),
+    }
+
+
+@app.delete("/api/biblioteca/{item_id}")
+def eliminar_de_biblioteca(item_id: str):
+    existe = db.execute("SELECT id FROM biblioteca WHERE id = ?", (item_id,))
+    if not existe:
+        raise HTTPException(status_code=404, detail="Ficha no encontrada")
+
+    db.execute("DELETE FROM biblioteca WHERE id = ?", (item_id,))
+    return {
+        "ok": True,
+        "stats": obtener_stats(),
+    }
+
+
+if __name__ == "__main__":
+    puerto = int(os.getenv("PORT", 8000))
+    ip_local = obtener_ip_local()
+    print("\n==========================================")
+    print(f"  CulturizaT ({db.modo.upper()})")
+    print(f"  En este PC:   http://localhost:{puerto}")
+    print(f"  En tu móvil:  http://{ip_local}:{puerto}")
+    print("==========================================\n")
+    uvicorn.run(app, host="0.0.0.0", port=puerto)
